@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { headDetails } from './details.js'
 import {
   rng,
   sin,
@@ -773,6 +774,7 @@ export function head(p, d) {
   if (d.mole) egg(g, 0x341d17, 0.039, -0.025, 0.023, 0.00143)
   for (const e of earrings) e.traverse((o) => (o.userData.keep = true))
   face.userData.earrings = earrings
+  headDetails(g, d, complexion(d))
   bake(g)
   return face
 }
