@@ -515,6 +515,7 @@ export function battle({ record, notify, restore, stop, fx, icon, volume }) {
     const scores = card.stats.map((s) => s.total)
     return {
       players: pair,
+      match: attempt,
       scores,
       artist,
       t,
@@ -564,6 +565,9 @@ export function battle({ record, notify, restore, stop, fx, icon, volume }) {
     quit,
     fight,
     mute: sound.mute,
+    get meter() {
+      return sound.meter
+    },
     frame,
     hit,
     pause,

@@ -2681,3 +2681,223 @@ body:has(#drawer.lineup:not([hidden])) .quick {
     padding: 0 3px;
   }
 }
+/* The host keeps all operator controls on the main window. */
+#liveTool {
+  width: auto;
+  padding: 0 14px;
+  color: #ffbd55;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 850;
+  letter-spacing: 0.035em;
+}
+#liveTool.sending {
+  color: #071614;
+  background: #63f7d7;
+}
+#liveTool.intermission {
+  color: #ffde95;
+  background: #492809;
+}
+#drawer.liveDesk {
+  width: min(410px, calc(100vw - var(--pad) * 2));
+  background: linear-gradient(165deg, #1d1b26fa, #100f18fa);
+  padding: 21px;
+  scrollbar-width: thin;
+}
+.liveDesk .onset {
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  gap: 16px;
+  margin: 17px 0 13px;
+}
+.liveDesk .castPreview {
+  aspect-ratio: 9/16;
+  border-radius: 13px;
+  overflow: hidden;
+  background: linear-gradient(134deg, #2d1637, #151228 44%, #081714);
+  border: 1px solid #ffffff21;
+}
+#deskPreview {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#previewNote {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+  gap: 5px;
+  color: #bfbfc9;
+}
+#previewNote span {
+  font: 29px Anton;
+  color: white;
+}
+#drawer.liveDesk .outActions {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+}
+.liveDesk .liveLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.liveDesk .liveLine b {
+  padding: 4px 9px;
+  color: #e0d9dd;
+  background: #ffffff0e;
+  border-radius: 22px;
+  font-size: 11px;
+}
+.liveDesk .liveLine b[data-ready='true'] {
+  color: #70f6dd;
+  background: #37ddba1a;
+}
+#drawer.liveDesk button {
+  margin: 0;
+}
+#drawer.liveDesk button:disabled {
+  opacity: 0.44;
+  cursor: default;
+}
+#drawer.liveDesk p,
+.liveHelp {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: #c8c6d0;
+  margin: 11px 0;
+}
+#drawer.liveDesk .castCheck {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  font-size: 12.5px;
+  line-height: 1.45;
+  margin: 10px 0;
+}
+.liveDesk .castCheck input {
+  accent-color: #ffb135;
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.liveHelp {
+  padding: 14px;
+  border-radius: 14px;
+  background: #ffffff08;
+  border: 1px solid #ffffff15;
+}
+.liveHelp strong {
+  color: white;
+  font-size: 14px;
+}
+.liveHelp ol {
+  margin: 8px 0;
+  padding-left: 18px;
+}
+.liveHelp li {
+  margin-bottom: 5px;
+}
+.liveHelp li::marker {
+  color: #ffbf52;
+  font-weight: 750;
+}
+.liveHelp small {
+  font-size: 11.5px;
+  color: #bcb9c1;
+}
+.liveDesk h3 {
+  font-size: 15px;
+  margin: 10px 0 4px;
+}
+.livePair,
+#fakeVotes {
+  display: flex;
+  gap: 8px;
+}
+#fakeVotes button {
+  flex: 1;
+  font-size: 12px;
+  background: #ffffff13;
+  border-radius: 10px;
+}
+.fanCounts {
+  white-space: pre;
+  text-align: center;
+  border-radius: 10px;
+  padding: 9px;
+  color: #89f4de;
+  margin-top: 11px;
+  font-size: 12px;
+  font-weight: 670;
+  font-variant-numeric: tabular-nums;
+  background: #58feb10b;
+}
+#liveWarning:not(:empty) {
+  color: #ffd990;
+  font-size: 12px;
+  padding: 8px;
+  margin: 9px 0;
+  background: #fca72c14;
+  border-radius: 9px;
+}
+@media (max-width: 890px) {
+  #liveTool {
+    width: 33px;
+    padding: 0;
+  }
+  #liveTool span {
+    display: none;
+  }
+}
+@media (max-width: 430px) {
+  .tools button,
+  #liveTool {
+    width: 30px;
+    padding: 0;
+  }
+  #drawer.liveDesk {
+    padding: 16px;
+  }
+  .liveDesk .onset {
+    grid-template-columns: 86px 1fr;
+    gap: 10px;
+  }
+}
+.mixMeter {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 11px;
+  color: #dfdce6;
+  font-weight: 650;
+  margin: 10px 0 12px;
+}
+.mixMeter div {
+  height: 6px;
+  background: #ffffff14;
+  border-radius: 4px;
+  flex: 1;
+  overflow: hidden;
+}
+.mixMeter i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #38bb9e, #53ffc4 65%, #ffbd45 85%, #ff6060);
+  clip-path: inset(0 100% 0 0);
+}
+.mixMeter b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  width: 64px;
+  text-align: right;
+}

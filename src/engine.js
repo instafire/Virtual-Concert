@@ -1,3 +1,4 @@
+import { programCamera } from './program.js'
 import { section, traits } from './director.js'
 import { genreOf } from './genres.js'
 import { effects } from './effects.js'
@@ -114,6 +115,7 @@ export async function engine(canvas, data) {
   }
   resize()
   addEventListener('resize', () => resize())
+  const phone = programCamera()
   const host = hostCamera(cam, canvas, scene)
   let lastShot = null
   let first = true,
@@ -381,7 +383,18 @@ export async function engine(canvas, data) {
       )
       mainPass.camera = hero
     }
+    // Draw into the same high-quality pipeline. Copy while the WebGL buffer is
+    // valid and restore the operator's view before yielding to the browser.
+    if (opts.program) {
+      const original = mainPass.camera
+      opts.outputAspect = canvas.width / canvas.height
+      mainPass.camera = phone(actors, opts, cam, opts.program)
+      comp.render()
+      opts.program.portrait(canvas)
+      mainPass.camera = original
+    }
     comp.render()
+    opts.program?.finish(canvas)
     first = false
   }
   return {

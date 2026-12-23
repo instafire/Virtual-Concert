@@ -1,8 +1,8 @@
 # Virtual Concert
 
-Direct a live 3D show or host a rap battle in **Cypher Studio 8**. Choose from 16 artists, choreograph six dancers with 180 moves, and control the cameras, lighting and video wall.
+Direct a live 3D show or host a rap battle in **Cypher Studio 9**. Choose from 16 artists, choreograph six dancers with 180 moves, and control the cameras, lighting and video wall. Open the [TikTok LIVE guide](#broadcast-with-tiktok-live-studio) to set up a portrait show and chat voting.
 
-[Download for Windows](https://github.com/instafire/Virtual-Concert/releases/download/v8.0.0/Cypher-Studio-8.exe) · [Download the offline HTML game](https://github.com/instafire/Virtual-Concert/releases/download/v8.0.0/Cypher-Studio-8.html) · [Watch the crew performance](https://github.com/instafire/Virtual-Concert/releases/download/v8.0.0/Cypher-Studio-8-Crew.mp4) · [All release files](https://github.com/instafire/Virtual-Concert/releases/tag/v8.0.0)
+[Download for Windows](https://github.com/instafire/Virtual-Concert/releases/download/v9.0.0/Cypher-Studio-9.exe) · [Download the offline HTML game](https://github.com/instafire/Virtual-Concert/releases/download/v9.0.0/Cypher-Studio-9.html) · [Watch the portrait show](https://github.com/instafire/Virtual-Concert/releases/download/v9.0.0/Cypher-Studio-9-LIVE.mp4) · [All release files](https://github.com/instafire/Virtual-Concert/releases/tag/v9.0.0)
 
 ![Six dancers perform on the illuminated Virtual Concert stage with the artist at center stage](docs/stage.jpg)
 
@@ -24,9 +24,53 @@ Press **Ctrl+C** to stop the server. Run `npm test` after building for the chore
 
 ## Launch
 
-- **Windows** • Double-click **Cypher-Studio-8.exe**. This unsigned portable app hosts the embedded game only at the loopback address on your PC and opens the default browser. It normally uses port 48672 and selects a free port if needed. It installs nothing. After the game stops sending heartbeats, the host closes in about two and a half minutes. Reopen the launcher if you need to refresh a long-suspended tab.
-- **Offline** • Open **Cypher-Studio-8.html** directly in Chrome or Edge for the built-in tracks, battle, local files and recording. The HTML and Windows versions contain the same game. The HTML file needs a local HTTP origin for YouTube.
+- **Windows** • Double-click **Cypher-Studio-9.exe**. This unsigned portable app hosts the embedded game only at the loopback address on your PC and opens the default browser. It normally uses port 48672 and selects a free port if needed. It installs nothing. After the game stops sending heartbeats, the host closes in about two and a half minutes. Reopen the launcher if you need to refresh a long-suspended tab.
+- **Offline** • Open **Cypher-Studio-9.html** directly in Chrome or Edge for the built-in tracks, battle, local files and recording. The HTML and Windows versions contain the same game. The HTML file needs a local HTTP origin for YouTube.
 - **Source build** • The build produces **Cypher.html**. On Windows, `build-windows.ps1` builds the portable launcher with the .NET Framework compiler. The repository includes all runtime assets. No art, voice or external 3D tools are required to build the game.
+
+## Broadcast with TikTok LIVE Studio
+
+The **LIVE** panel creates a separate 9:16 window at 720 × 1280 with a target of 30 frames per second. You control the game from the original browser window. TikTok LIVE Studio handles the actual stream. Cypher never asks for your TikTok login or stream key. You need an account with [TikTok LIVE access](https://support.tiktok.com/en/live-gifts-wallet/tiktok-live/issues-with-tiktok-live) and access to LIVE Studio.
+
+![Operator controls and audio meter in Cypher Studio 9](docs/live-desk.jpg)
+
+### Start a private rehearsal
+
+1. Open the Windows launcher or HTML game. Press **Space** to start music. Press **L** or click **LIVE** in the top bar and choose **Open output**. Allow pop-ups for the game if prompted.
+2. Keep **Cypher LIVE Output** open alongside the game. The green button means the output is open. Only LIVE Studio can tell you whether you are broadcasting.
+3. In TikTok LIVE Studio, start a **portrait** scene, add **Window Capture** and select **Cypher LIVE Output**. Fit the image to the scene. Crop browser edges or black bars in the capture preview. Capture only the output window to keep the control panel, local filenames and desktop notifications off the video. Double-click the picture for full screen on a second monitor.
+4. Capture audio from the browser playing the game once. If your setup uses desktop audio, disable any duplicate browser audio source and silence other apps. The output window is video-only. Check both the **Game audio** meter in Cypher and the audio meter in LIVE Studio. Add your own microphone in LIVE Studio if desired.
+5. Test your layout before broadcasting. In Showcase, press **R**, perform for a few seconds, then press **R** again. The local recording contains the game audio and picture. For a hosted battle, open the output before you select **Record** and start the match.
+6. When satisfied, use **Go LIVE** in TikTok LIVE Studio. To end the broadcast, stop streaming there first. Closing the Cypher output only closes the video source.
+
+For a walkthrough of adding a capture window, see [Window capture in LIVE Studio](https://rowdyarena.com/help/capture-live-studio). If you use OBS, its [Window Capture](https://obsproject.com/kb/window-capture-sources) and [Application Audio Capture](https://obsproject.com/kb/application-audio-capture-guide) work with the same window and host audio.
+
+### Direct the picture
+
+| Portrait director | Split view | Battle scores |
+| --- | --- | --- |
+| ![Kairo in vertical close-up](docs/portrait.jpg) | ![Stage above the performer](docs/split.jpg) | ![Kairo and Nova in the second round](docs/battle.jpg) |
+
+| Setting | What the audience sees |
+| --- | --- |
+| Portrait director | A vertical camera follows the lead, featured dancers, MC Knox and the active rapper. |
+| Full stage + close-up | The operator's stage view above a separate close-up. Use Front row for the whole crew. |
+| Host camera | A vertical center crop of the selected shot. Use **G** and the host controls to frame it. |
+| Titles and scores | Artist and song graphics, round scores, verdicts and optional fan votes. Turn them off for a clean picture. |
+| Intermission | A moving break screen with the game muted. Playback and the match clock continue. Pause them separately with **Space** or **P**. Mute any external microphone in LIVE Studio. |
+
+Keep both browser windows open and visible. If the frame rate drops, use **Settings → Graphics quality → Performance**. **YouTube** plays in a separate embedded player on the host screen. The output and recordings cannot include the embedded video. Use the built-in tracks or your own cleared local media. Desktop audio capture can still pick up other sounds, including YouTube.
+
+### Let viewers participate
+
+Streaming works without any event service. For optional chat and reactions, connect [TikFinity Desktop](https://tikfinity.zerody.one/) to your TikTok LIVE on this PC. Check its Event API, then open **LIVE → Audience controls → Connect** in Cypher. This reads events from `ws://localhost:21213/`. **Connected** confirms only the local WebSocket. Check the recognized event count while a viewer sends a vote to verify the full connection. Allow local network access for the game if your browser asks. Use **Disconnect** to stop listening.
+
+- In **Showcase**, chat **A** or **1** for Crew wave, **B** or **2** for Spin out. The winner performs for four beats at the start of the next 16-beat window. Ties keep the current choreography.
+- In **Battle**, A and B represent the two performers. The final fan tally stays separate from the rhythm score and MC Knox's verdict. Each viewer gets one vote per poll and can switch sides.
+- When effects are enabled, every 100 received likes can cue sparks. Follows and shares can trigger confetti. A shared 5.5-second cooldown limits bursts.
+- **Rehearse** tests votes and effects locally with a visible rehearsal label. Start playback before testing. Turn rehearsal off to connect TikFinity. No chat content or usernames appear on the stage. The game keeps voter identifiers in memory for the current poll and clears them when it resets or disconnects.
+
+TikFinity is a separate third-party tool. Cypher does not send messages or request access to your TikTok account. If TikFinity disconnects, the concert continues and the game retries the local connection until you disconnect or close the output.
 
 ## Try the new crew
 
@@ -199,6 +243,8 @@ Mouth shapes follow jaw, rounding and width estimates from the original vocals a
 | Space | Play or pause in Showcase, tap your corner in Solo |
 | Left and right | Seek five seconds in Showcase |
 | C | Cycle cameras |
+| L | TikTok LIVE output and audience controls |
+| G | Host camera |
 | B | Dance studio |
 | [ and ] | Previous and next move |
 | K | Trigger confetti |
@@ -221,6 +267,8 @@ The game build uses the finished audio and mouth curves from **assets**. Python 
 
 ## Tests
 
+Run `npm run test:live` after building for audience event parsing, simulated TikFinity events, local connection retry, two-window rendering, intermission, audio metering, portrait capture and battle controls. These tests do not broadcast or use a TikTok account.
+
 Run `npm run test:duo` to check the two keyboard controls, live takeovers and mixing. Run `npm run test:cup` to play a complete three-match automatic cup and verify the advancing artists.
 
 Run `npm run test:artists` after building to check all 48 outfit selections, color and glasses persistence, resetting an outfit, live switching, phone width, the track pin and the extended battle roster.
@@ -238,6 +286,9 @@ The optional `npm run test:youtube` check needs the local server and internet ac
 | File | Responsibility |
 | --- | --- |
 | src/main.js | Media transport, waveform, menus, tempo and per-frame state |
+| src/live.js | LIVE panel, output window, audio meter and capture lifecycle |
+| src/program.js | Portrait camera, split layout and audience graphics |
+| src/audience.js | Optional TikFinity connection, voting and rate-limited effects |
 | src/engine.js | Camera movement, reflection, shadows, bloom, quality and second-camera feed |
 | src/lens.js | Free camera navigation, pointer picking, zoom and saved shots |
 | src/wardrobe.js | Skinned apparel, body geometry, materials and bone retargeting |

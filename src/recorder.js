@@ -1,6 +1,7 @@
 // Capture only the stage canvas and its direct audio bus. No device inputs.
-export function recorder(canvas, prepare, notify) {
-  let writer = null,
+export function recorder(getCanvas, prepare, notify) {
+  let target = null,
+    writer = null,
     finished = Promise.resolve(),
     resolveStop
   const stopButton = document.querySelector('[data-id="stop"]')
@@ -10,6 +11,7 @@ export function recorder(canvas, prepare, notify) {
   }
   function start(name, source) {
     if (writer) return
+    const canvas = getCanvas()
     if (!canvas.captureStream || typeof MediaRecorder === 'undefined') {
       notify('Recording requires a browser that supports MediaRecorder and canvas capture.')
       return false
@@ -31,6 +33,7 @@ export function recorder(canvas, prepare, notify) {
       if (out) audio?.disconnect(out)
       stream?.getTracks().forEach((t) => t.stop())
       writer = null
+      target = null
       resolveStop?.()
       resolveStop = null
     }
@@ -38,6 +41,7 @@ export function recorder(canvas, prepare, notify) {
       audio = source ?? prepare()
       out = audio.context.createMediaStreamDestination()
       audio.connect(out)
+      target = canvas
       stream = canvas.captureStream(30)
       stream.addTrack(out.stream.getAudioTracks()[0])
       writer = new MediaRecorder(stream, {
@@ -84,6 +88,9 @@ export function recorder(canvas, prepare, notify) {
   return {
     start,
     stop,
+    stopIfUsing(canvas) {
+      if (target === canvas) stop()
+    },
     pause(on) {
       if (on && writer?.state === 'recording') writer.pause()
       if (!on && writer?.state === 'paused') writer.resume()

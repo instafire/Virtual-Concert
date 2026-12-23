@@ -4,6 +4,7 @@ import { beat } from './referee.js'
 export function booth(media) {
   let ctx,
     master,
+    meter,
     tracks = {},
     at = 0,
     sources = [],
@@ -46,6 +47,9 @@ export function booth(media) {
       ctx = new AudioContext()
       master = ctx.createGain()
       master.connect(ctx.destination)
+      meter = ctx.createAnalyser()
+      meter.fftSize = 512
+      master.connect(meter)
     }
     mute(volume)
     await ctx.resume()
@@ -133,6 +137,9 @@ export function booth(media) {
     talk,
     sing,
     prepare,
+    get meter() {
+      return meter
+    },
     mute,
     fader,
     gains,

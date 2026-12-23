@@ -1,9 +1,11 @@
+import { liveDesk } from './live.js'
 import { lineup } from './lineup.js'
 import { tracks, tempos, genres, accents } from './genres.js'
 import { danceStudio } from './studio.js'
 import { score, defaults, rhythms } from './score.js'
 import { parseYouTube, youtube } from './youtube.js'
 import {
+  Radio,
   AudioLines,
   Move3d,
   Shirt,
@@ -45,6 +47,7 @@ import { looks } from './gig.js'
 import { battle } from './battle.js'
 import { recorder } from './recorder.js'
 const icons = {
+  Radio,
   AudioLines,
   Move3d,
   Shirt,
@@ -199,7 +202,7 @@ function playYoutube() {
   s.started = false
   camera(0)
   yt.start(parsed)
-  yt.volume(s.muted ? 0 : s.volume)
+  yt.volume(s.muted || live.hold ? 0 : s.volume)
   yt.loop(p.loop)
   playing()
   describe()
@@ -323,8 +326,18 @@ function hostPanel() {
 }
 const tabColor = ['#ff8537', '#ff3c9a', '#ffe589', '#09dfff', '#c537ff', '#42f0d7', '#5e85ff']
 const palettes = [0, 1, 2, 3, 3, 2, 3, 4, 0, 2, 4, 0, 1, 0, 3, 4]
+const live = liveDesk({
+  drawer,
+  heading,
+  getMeter: () => (duel.active ? duel.meter : analyser),
+  volume,
+  sparks: jets,
+  confetti: () => actions.confetti(),
+  isYouTube: () => yt.active,
+  stopCapture: (target) => record.stopIfUsing(target),
+})
 const record = recorder(
-  stage,
+  () => live.canvas || stage,
   () => {
     prepareAnalysis()
     audioCtx.resume()
@@ -335,7 +348,7 @@ const record = recorder(
 const duel = battle({
   record,
   icon,
-  volume: () => (s.muted ? 0 : s.volume),
+  volume: () => (s.muted || live.hold ? 0 : s.volume),
   stop() {
     record.stop()
     p.pause()
@@ -393,7 +406,7 @@ function source(b64) {
   return audio.get(b64)
 }
 function volume() {
-  const v = s.muted ? 0 : s.volume
+  const v = s.muted || live.hold ? 0 : s.volume
   p.volume = v
   yt.volume(v)
   duel.mute(v)
@@ -789,6 +802,10 @@ function range(label, key, lo, hi, val, step, units) {
 function showMenu() {
   let last = drawer.scrollTop
   drawer.className = ''
+  if (menu === 'live') {
+    live.paint()
+    return
+  }
   if (menu === 'cast') {
     closet.paint()
     drawer.scrollTop = last
@@ -979,6 +996,7 @@ function showMenu() {
         ['Change camera', 'C'],
         ['Orbit / zoom', 'Drag / scroll'],
         ['Host camera', 'G'],
+        ['TikTok LIVE output', 'L'],
         ['Reset camera', 'Home'],
         ['Show controls', 'O'],
         ['Artists & outfits', 'V'],
@@ -1016,7 +1034,7 @@ function camera(i) {
 }
 function jets() {
   burst = performance.now() / 1000
-  if (duel.active || !s.volume || s.muted) return
+  if (duel.active || !s.volume || s.muted || live.hold) return
   prepareAnalysis()
   audioCtx.resume()
   if (!sample) {
@@ -1065,6 +1083,7 @@ function clean() {
 document.addEventListener('pointermove', reveal)
 const actions = {
   ...closet.actions,
+  live: () => toggleMenu('live'),
   cast: () => {
     closet.reset()
     toggleMenu('cast')
@@ -1152,7 +1171,7 @@ const actions = {
       notify('YouTube cannot be captured. Choose a local file to record.')
       return
     }
-    close()
+    if (menu !== 'live') close()
     if (record.active) record.stop()
     else if (record.start(roster[s.artist].name)) play()
   },
@@ -1177,7 +1196,7 @@ const actions = {
     if (duel.active) duel.quit()
     close()
   },
-  fight: () => duel.fight(s.muted ? 0 : s.volume),
+  fight: () => duel.fight(s.muted || live.hold ? 0 : s.volume),
   change: () => duel.setup(s.artist),
 }
 document.addEventListener('click', (e) => {
@@ -1188,6 +1207,10 @@ document.addEventListener('click', (e) => {
     menu &&
     !b.closest('aside') &&
     menu !== key &&
+    !(
+      menu === 'live' &&
+      ['play', 'pyro', 'confetti', 'sound', 'repeat', 'next', 'prev', 'stop'].includes(key)
+    ) &&
     !(menu === 'studio' && ['play', 'pyro', 'confetti', 'sound', 'repeat'].includes(key))
   )
     close()
@@ -1195,7 +1218,7 @@ document.addEventListener('click', (e) => {
   if (e.detail > 0) b.blur()
 })
 stage.addEventListener('pointerdown', () => {
-  if (menu !== 'host') close()
+  if (menu !== 'host' && menu !== 'live') close()
   reveal()
   document.activeElement?.blur()
 })
@@ -1235,6 +1258,10 @@ document.addEventListener('keydown', (e) => {
       if (duel.running) duel.hit()
       else if (!duel.active) toggle()
     }
+    return
+  }
+  if (k === 'l' && !e.repeat) {
+    actions.live()
     return
   }
   if (k === 'g' && !e.repeat) {
@@ -1338,7 +1365,21 @@ function render(ms) {
   }
   plan.drive = drive
   plan.air = air
+  const program = live.frame(ms, {
+    plan,
+    beat: choreo,
+    bout,
+    artist,
+    paused: paused(),
+    slot: s.custom?.style ?? 'track' + s.track,
+    title: yt.active
+      ? 'On stage'
+      : s.custom
+        ? tracks[s.custom.style] || 'Live performance'
+        : roster[s.track]?.track || 'Showcase',
+  })
   E.render({
+    program,
     plan,
     choreo,
     confetti: time - confetti,
