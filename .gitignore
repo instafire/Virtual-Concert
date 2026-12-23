@@ -1,0 +1,21 @@
+node_modules/
+.env
+.env.*
+*.log
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
+# Generated builds and local recordings
+/Cypher.html
+/Cypher-Studio-*.html
+/Cypher-Studio-*.exe
+/Cypher-Studio-*.zip
+/Studio.ico
+/*.webm
+/*.mp4
+/*.jpg
+/*.png
+/*.webp
+/verify-*/
