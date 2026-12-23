@@ -2,7 +2,7 @@
 
 Direct a live 3D show or host a rap battle in **Cypher Studio 11**. Press **I** to [cue the stage effects](#direct-the-stage-effects). In [Mic Relay](#run-a-mic-relay) the audience chooses who gets the next verse. Choose from 16 artists, choreograph six dancers with 180 moves, and control the cameras, lighting and video wall. Open the [TikTok LIVE guide](#broadcast-with-tiktok-live-studio) to set up a portrait show and chat voting.
 
-[Download for Windows](https://github.com/instafire/Virtual-Concert/releases/download/v11.0.0/Cypher-Studio-11.exe) · [Download the offline HTML game](https://github.com/instafire/Virtual-Concert/releases/download/v11.0.0/Cypher-Studio-11.html) · [Watch the stage demo](https://github.com/instafire/Virtual-Concert/releases/download/v11.0.0/Cypher-Studio-11-Stage.mp4) · [All release files](https://github.com/instafire/Virtual-Concert/releases/tag/v11.0.0)
+[Download for Windows](https://github.com/instafire/Virtual-Concert/releases/download/v11.0.1/Cypher-Studio-11.0.1.exe) · [Download the offline HTML game](https://github.com/instafire/Virtual-Concert/releases/download/v11.0.1/Cypher-Studio-11.0.1.html) · [Watch the stage demo](https://github.com/instafire/Virtual-Concert/releases/download/v11.0.0/Cypher-Studio-11-Stage.mp4) · [All release files](https://github.com/instafire/Virtual-Concert/releases/tag/v11.0.1)
 
 ![Kairo and the crew on the animated stage with four flame jets](docs/showtime.jpg)
 
@@ -24,8 +24,8 @@ Press **Ctrl+C** to stop the server. Run `npm test` after building for the chore
 
 ## Launch
 
-- **Windows** • Double-click **Cypher-Studio-11.exe**. This unsigned portable app hosts the embedded game only at the loopback address on your PC and opens the default browser. It normally uses port 48672 and selects a free port if needed. It installs nothing. After the game stops sending heartbeats, the host closes in about two and a half minutes. Reopen the launcher if you need to refresh a long-suspended tab.
-- **Offline** • Open **Cypher-Studio-11.html** directly in Chrome or Edge for the built-in tracks, battles, Mic Relay, local files and recording. The HTML and Windows versions contain the same game. The HTML file needs a local HTTP origin for YouTube.
+- **Windows** • Double-click **Cypher-Studio-11.0.1.exe**. This unsigned portable app hosts the game only on your PC and opens your default browser at `http://localhost:48672/` or another free port. It installs nothing. After the game stops sending heartbeats, the host closes in about two and a half minutes. Reopen the launcher if you need to refresh a long-suspended tab.
+- **Offline** • Open **Cypher-Studio-11.0.1.html** directly in Chrome or Edge for the built-in tracks, battles, Mic Relay, local files and recording. The HTML and Windows versions contain the same game. The HTML file needs a local HTTP origin for YouTube.
 - **Source build** • The build produces **Cypher.html**. On Windows, `build-windows.ps1` builds the portable launcher with the .NET Framework compiler. The repository includes all runtime assets. No art, voice or external 3D tools are required to build the game.
 
 ## Direct the stage effects
@@ -238,11 +238,15 @@ Shots save to the browser profile for the current page origin when storage is av
 
 ## YouTube on stage
 
+**Upgrading from 11.0.0** • Open a new tab with the updated launcher. Some music videos returned error 150 when the player loaded from a numeric address. Version 11.0.1 uses `localhost` and redirects older numeric links served by the new host. Browsers store shots, outfits, routines and history separately for each hostname and port. Saves from the old address remain there.
+
 1. Start the Windows launcher or local Node server. In **Showcase**, select **YouTube**. Paste a watch, shortened, Shorts, live or embed link to a single video or enter its ID. Start times such as `?t=1m15s` are supported.
 2. Select **Play on stage**. The video supplies the soundtrack and appears in the upper center of the LED wall. If the browser blocks automatic playback, press the native Play button. Click the stage to return keyboard control to the host.
 3. Choose the artist and set **Tempo** in **Show controls**. The performers use the video clock and your BPM setting. The app has no access to the YouTube audio signal, so mouth movement and the beat grid are approximations. Tracks with a long intro, tempo changes or a beat offset may drift.
 4. Use the transport for play, pause, seek, loop, volume and mute. The actual YouTube player stays interactive. If a shot puts the wall too far out of frame or leaves too little space for the player, it moves to a corner monitor. Select **Front row** to return. For the best view, use a landscape window at least 1280 × 720 and press **F** for full screen.
 5. Choose **YouTube → Return to built-in music** or select another track to unload the player. Starting a battle also unloads it.
+
+If YouTube rejects the video before playback, Studio keeps your local or built-in track, its playback position and the current camera. **Open on YouTube** opens the selected video at its requested time in another tab. **Use local file** plays an audio or video file from your computer on stage. If a link includes a playlist or radio mix, Studio plays the selected video only.
 
 The [official YouTube player](https://developers.google.com/youtube/iframe_api_reference) loads over the internet only when you submit a link. Sign-in, region, embedding permissions and availability are controlled by YouTube and the publisher. The [player display requirements](https://developers.google.com/youtube/terms/required-minimum-functionality) govern its minimum size and visibility. The engine projects the native player over the wall. Its pixels do not appear in floor reflections or recordings. The reserved wall space may overlap a performer in extreme user-controlled shots. Local video uses a separate native 3D texture and can be recorded.
 
@@ -345,7 +349,9 @@ Run `node tests/crew-ui.cjs` to check the new controls at desktop and phone widt
 
 Run `npm run test:battle` for a recorded match in Director mode with the expanded lineup. Setting SNAPS=1 also saves the recording and stills in the build directory.
 
-The optional `npm run test:youtube` check needs the local server and internet access. It uses YouTube’s developer demonstration video to verify the integrated player. Set APPURL if your server uses a different port. The availability of this remote video can change.
+Run `npm run test:youtube:offline` after building to check the local redirect, host validation, heartbeat and recovery from simulated player errors 101, 150 and 153. It starts a temporary local server unless you set `APPURL` to a running launcher.
+
+The optional `npm run test:youtube` check needs the local server and internet access. It plays YouTube’s developer demonstration and a music video on the wall. Set `APPURL` for a different local port or `MUSIC_IDS` for a comma-separated list of video IDs. Video availability can change.
 
 ## Engine map
 

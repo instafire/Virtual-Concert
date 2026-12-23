@@ -178,7 +178,8 @@ const lab = danceStudio(
 let confetti = -10
 const audio = new Map()
 let ytInput = '',
-  ytReason = ''
+  ytReason = '',
+  resumeLocal = false
 const yt = youtube(
   () => {
     if (!yt.active) return
@@ -189,35 +190,51 @@ const yt = youtube(
   (msg) => {
     ytReason = msg
     yt.stop()
-    choose(s.artist)
+    if (s.custom?.youtube) choose(s.artist)
+    else {
+      playing()
+      describe()
+      if (resumeLocal) play()
+    }
+    close()
     menu = 'youtube'
     showMenu()
   },
   notify,
 )
+function youtubeError(message) {
+  $('ytError').textContent = message
+  const video = message && parseYouTube($('ytLink').value)
+  $('ytOptions').hidden = !video
+  if (video) {
+    const url = new URL('https://www.youtube.com/watch')
+    url.searchParams.set('v', video.id)
+    if (video.start) url.searchParams.set('t', video.start + 's')
+    $('ytWatch').href = url.href
+  } else $('ytWatch').removeAttribute('href')
+}
 function playYoutube() {
   const link = $('ytLink').value.trim()
   const parsed = parseYouTube(link)
-  if (!parsed) {
-    $('ytError').textContent = 'Paste a YouTube video link or its 11-character ID.'
-    return
-  }
-  if (location.protocol === 'file:') {
-    $('ytError').textContent = 'Use the Cypher Studio Windows launcher for YouTube playback.'
-    return
-  }
-  lab.reset()
+  if (!parsed) return youtubeError('Paste a YouTube video link or its 11-character ID.')
+  if (location.protocol === 'file:')
+    return youtubeError('Open the Windows launcher or run the local server to play YouTube on stage.')
   ytInput = link
   ytReason = ''
   if (duel.active) duel.quit()
   record.stop()
+  if (!yt.active) resumeLocal = !p.paused
   p.pause()
-  if (s.custom?.url) URL.revokeObjectURL(s.custom.url)
-  s.custom = { youtube: true, file: { name: 'YouTube' } }
-  s.track = -1
-  s.started = false
-  camera(0)
-  yt.start(parsed)
+  close()
+  // Keep the local source and the shot intact until YouTube actually starts.
+  yt.start(parsed, () => {
+    resumeLocal = false
+    lab.reset()
+    if (s.custom?.url) URL.revokeObjectURL(s.custom.url)
+    s.custom = { youtube: true, file: { name: 'YouTube' } }
+    s.track = -1
+    if (!menu) camera(0)
+  })
   yt.volume(s.muted || live.hold ? 0 : s.volume)
   yt.loop(p.loop)
   playing()
@@ -911,11 +928,14 @@ function showMenu() {
     drawer.hidden = false
     drawer.innerHTML =
       heading('YouTube on stage') +
-      '<p>Paste a link to play an embeddable video on the rear screen. Its audio replaces the current track.</p><form id="ytForm"><label for="ytLink">Video link</label><input id="ytLink" autocomplete="off" spellcheck="false" placeholder="youtube.com/watch?v=…" required><p id="ytError" role="alert"></p><button class="primary" type="submit">Play on stage</button></form>' +
+      '<p>Paste a video link to play it on the rear screen. Its audio replaces the current track.</p>' +
+      '<form id="ytForm"><label for="ytLink">Video link</label><input id="ytLink" autocomplete="off" spellcheck="false" placeholder="youtube.com/watch?v=…" required aria-describedby="ytError"><p id="ytError" role="alert"></p><button class="primary" type="submit">Play on stage</button></form>' +
+      '<div id="ytOptions" class="grid" hidden><a id="ytWatch" class="secondary" target="_blank" rel="noopener">Open on YouTube ↗</a><button class="secondary" data-id="load">Use local file</button></div>' +
       (yt.active ? '<button class="secondary" data-id="unload">Return to built-in music</button>' : '') +
       '<p>Set the tempo in Show controls. If the screen leaves the shot, the player moves to a monitor. Recording is available for local and built-in tracks.</p>'
     $('ytLink').value = ytInput
-    $('ytError').textContent = ytReason
+    youtubeError(ytReason)
+    $('ytLink').oninput = () => youtubeError('')
     $('ytForm').onsubmit = (e) => {
       e.preventDefault()
       playYoutube()
@@ -1640,6 +1660,6 @@ init().catch((e) => {
   $('boot').querySelector('small').textContent =
     'The stage couldn’t start. Open this file in Chrome or Edge with hardware acceleration and WebGL 2 enabled.'
 })
-if (location.hostname === '127.0.0.1' && location.search.includes('studio=1')) {
+if (location.hostname === 'localhost' && new URLSearchParams(location.search).get('studio') === '1') {
   setInterval(() => fetch('/ping', { cache: 'no-store' }).catch(() => {}), 20000)
 }

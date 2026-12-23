@@ -21,7 +21,7 @@ export function parseYouTube(input) {
     const start =
       Number(time) ||
       [...time.matchAll(/(\d+)(h|m|s)/g)].reduce((a, [, n, k]) => a + n * { h: 3600, m: 60, s: 1 }[k], 0)
-    return { id, start: Math.max(0, Math.floor(start)) }
+    return { id, start: Number.isFinite(start) ? Math.max(0, Math.floor(start)) : 0 }
   } catch {
     return null
   }
@@ -69,7 +69,7 @@ export function youtube(update, fail, notify) {
     mount.replaceChildren()
     mount.hidden = true
   }
-  async function start({ id, start }) {
+  async function start({ id, start }, onPlaying) {
     stop()
     const request = version
     enabled = true
@@ -101,7 +101,12 @@ export function youtube(update, fail, notify) {
           },
           onStateChange: ({ data, target }) => {
             if (request !== version) return
-            playing = data === 1 || data === 3
+            // Ready and buffering can both precede an embedding error.
+            if (data === 1 && onPlaying) {
+              onPlaying()
+              onPlaying = null
+            }
+            playing = data === 1 || (data === 3 && playing)
             title = target.getVideoData?.().title || title
             if (data === 0 && repeat) {
               target.seekTo(0, true)
@@ -122,9 +127,9 @@ export function youtube(update, fail, notify) {
               2: 'Check the video address.',
               5: 'This browser could not play that video.',
               100: 'That video is private or unavailable.',
-              101: 'The owner has turned off embedded playback.',
-              150: 'The owner has turned off embedded playback.',
-              153: 'Open Cypher with the Windows launcher so YouTube receives a page address.',
+              101: 'YouTube blocked this video on the stage (101). Try another upload or use a local file.',
+              150: 'YouTube blocked this video on the stage (150). Try another upload or use a local file.',
+              153: 'YouTube could not identify this page (153). Open the launcher and allow site referrers in your browser.',
             }
             fail(reason[data] || 'YouTube playback error ' + data + '. Try another video.')
           },

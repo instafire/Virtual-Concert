@@ -1,7 +1,7 @@
-// Optional online integration check. Uses the public YouTube embedded player API demo.
+// Optional online integration check. The API demo also works on IP origins where music can fail.
 const { chromium } = require('playwright-core')
 const assert = require('node:assert/strict')
-const address = process.env.APPURL || 'http://127.0.0.1:48672/'
+const address = process.env.APPURL || 'http://localhost:48672/'
 async function check() {
   const browser = await chromium.launch({
     channel: process.env.CHANNEL || 'chrome',
@@ -15,9 +15,11 @@ async function check() {
     tab.on('pageerror', (err) => errors.push(err.message))
     const click = (name) => tab.click('[data-id="' + name + '"]:visible')
     const ready = () => tab.waitForSelector('body[data-ready]', { state: 'attached' })
-    const position = (where) => tab.waitForSelector('#ytSurface[data-position=' + where + ']:visible')
+    const position = (where) =>
+      tab.waitForSelector('#ytSurface[data-position=' + where + ']:visible')
     const key = (k) => tab.keyboard.press(k)
     await tab.goto(address)
+    assert.equal(new URL(tab.url()).hostname, 'localhost')
     await ready()
     await key('g')
     await tab.locator('#zoom').fill('35')
@@ -52,12 +54,16 @@ async function check() {
     await tab.click('[data-lab=tab][data-v="4"]')
     const title = await tab.locator('#track').innerText()
     await tab.click('[data-lab=here]')
-    await tab.waitForFunction(() => document.getElementById('playKind').textContent.includes('Breaking'))
+    await tab.waitForFunction(() =>
+      document.getElementById('playKind').textContent.includes('Breaking'),
+    )
     assert.equal(await tab.locator('#track').innerText(), title)
     await tab.locator('#danceQuery').fill('jumping jack')
     await tab.click('[data-lab=move][data-v="31"]')
     await tab.selectOption('#lab-match', '2')
-    await tab.waitForFunction(() => document.getElementById('playStep').textContent === 'Jumping jack')
+    await tab.waitForFunction(
+      () => document.getElementById('playStep').textContent === 'Jumping jack',
+    )
     assert.equal(await tab.locator('#ytSurface iframe').count(), 1)
     await key('b')
     await position('wall')
@@ -71,6 +77,29 @@ async function check() {
     await tab.setViewportSize({ width: 1366, height: 640 })
     await tab.waitForTimeout(950)
     await position('wall')
+    for (const id of (process.env.MUSIC_IDS || 'dQw4w9WgXcQ').split(',')) {
+      await click('youtube')
+      await link.fill('https://www.youtube.com/watch?v=' + id)
+      await tab.click('#ytForm .primary')
+      await tab.waitForFunction(() => {
+        const frame = document.querySelector('#ytSurface iframe')
+        return (
+          document.querySelector('#ytError')?.innerText ||
+          (frame &&
+            document.querySelector('#now').textContent !== '0:00' &&
+            document.querySelector('[data-id=play][aria-label^=Pause]'))
+        )
+      })
+      assert.equal(await tab.locator('#ytError').textContent(), '')
+      await position('wall')
+      assert.equal(
+        new URL(await tab.locator('#ytSurface iframe').getAttribute('src')).searchParams.get(
+          'origin',
+        ),
+        new URL(tab.url()).origin,
+      )
+      console.log('Music video playing on wall.', await tab.locator('#track').textContent())
+    }
     await click('youtube')
     await click('unload')
     assert.equal(await tab.locator('#ytSurface iframe').count(), 0)

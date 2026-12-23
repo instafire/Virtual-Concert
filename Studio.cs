@@ -12,7 +12,7 @@ using System.Windows.Forms;
 internal static class Studio
 {
     static int lastActivity;
-    static string authority;
+    static string authority, numericAuthority;
     static readonly byte[] page = ReadPage();
 
     static byte[] ReadPage()
@@ -25,12 +25,13 @@ internal static class Studio
         }
     }
 
-    static void Respond(NetworkStream stream, string code, byte[] bytes)
+    static void Respond(NetworkStream stream, string code, byte[] bytes, string location = null)
     {
         string headers = "HTTP/1.1 " + code + "\r\nContent-Type: text/html; charset=utf-8\r\n" +
             "Content-Length: " + (bytes == null ? 0 : bytes.Length) +
             "\r\nCache-Control: no-store\r\nReferrer-Policy: strict-origin-when-cross-origin\r\n" +
-            "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nConnection: close\r\n\r\n";
+            "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n" +
+            (location == null ? "" : "Location: " + location + "\r\n") + "Connection: close\r\n\r\n";
         byte[] body = Encoding.ASCII.GetBytes(headers);
         stream.Write(body, 0, body.Length);
         if (bytes != null) stream.Write(bytes, 0, bytes.Length);
@@ -67,13 +68,18 @@ internal static class Studio
                             host = line.Substring(5).Trim();
                     }
                     string[] request = lines[0].Split(' ');
-                    if (host != authority || request.Length != 3 || request[0] != "GET")
+                    if ((host != authority && host != numericAuthority) || request.Length != 3 || request[0] != "GET")
                     {
                         Respond(stream, "403 Forbidden", null);
                         return;
                     }
                     var path = request[1].Split('?')[0];
-                    if (path == "/" || path == "/ping")
+                    if (path == "/" && host == numericAuthority)
+                    {
+                        // Some music videos reject an IP address as the embedding site.
+                        Respond(stream, "307 Temporary Redirect", null, "http://" + authority + "/?studio=1");
+                    }
+                    else if (path == "/" || path == "/ping")
                     {
                         Interlocked.Exchange(ref lastActivity, Environment.TickCount);
                         if (path == "/") Respond(stream, "200 OK", page);
@@ -103,7 +109,8 @@ internal static class Studio
                 listener = new TcpListener(IPAddress.Loopback, 0);
                 listener.Start();
             }
-            authority = listener.LocalEndpoint.ToString();
+            numericAuthority = listener.LocalEndpoint.ToString();
+            authority = "localhost:" + ((IPEndPoint)listener.LocalEndpoint).Port;
             lastActivity = Environment.TickCount;
             if (!test)
                 Process.Start(new ProcessStartInfo("http://" + authority + "/?studio=1") { UseShellExecute = true });
