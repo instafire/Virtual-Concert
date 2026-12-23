@@ -1,6 +1,6 @@
 {
   "name": "cypher-live-arena",
-  "version": "9.0.0",
+  "version": "10.0.0",
   "private": true,
   "type": "module",
   "description": "Cypher Studio 3D rap battle and concert engine with free camera and YouTube playback",
@@ -9,6 +9,7 @@
     "test:cup": "node tests/cup.cjs",
     "test:duo": "node tests/duo.cjs",
     "test:battle": "node tests/battle.cjs",
+    "test:relay": "node tests/relay.js && node tests/relay.cjs",
     "test:live": "node tests/audience.js && node tests/live.cjs",
     "test:artists": "node tests/lineup.cjs",
     "test:youtube": "node tests/youtube.cjs",

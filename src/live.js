@@ -7,6 +7,7 @@ export function liveDesk({
   drawer,
   heading,
   getMeter,
+  relayVotes,
   volume,
   sparks,
   confetti,
@@ -223,7 +224,7 @@ export function liveDesk({
       <div class="livePair"><button class="secondary" id="connectFeed">Connect</button>
       <button id="resetVotes" class="secondary">Reset votes</button></div>
       <div class="fanCounts" id="counts">A  0 &nbsp; · &nbsp; B  0</div>
-      <p>Chat A or B to choose Wave or Spin every 16 beats in Showcase. In Battle, vote for either artist. Fan votes are separate from judging.</p>
+      <p>Chat A or B to choose the next artist in Mic Relay or Wave and Spin in Showcase. In Battle, vote for either artist. Fan votes are separate from judging.</p>
       <label class="castCheck"><input id="fanFx" type="checkbox">Sparks at 100 likes, confetti on follows and shares</label>
       <label class="castCheck"><input id="demoFeed" type="checkbox">Rehearse without a TikTok connection</label>
       <div id="fakeVotes" hidden><button id="voteA">Vote A</button><button id="voteB">Vote B</button><button id="likes">+100 likes</button></div>
@@ -265,12 +266,28 @@ export function liveDesk({
       return null
     }
     const { bout, beat, paused, artist, plan } = data
-    const key = bout ? 'b' + bout.players.join('-') + '/' + bout.match : 's' + artist + '/' + data.slot
+    const relay = data.relay
+    const key = relay
+      ? 'm' + relay.session + '-' + relay.id
+      : bout
+        ? 'b' + bout.players.join('-') + '/' + bout.match
+        : 's' + artist + '/' + data.slot
     const accept =
       !hold &&
-      (bout ? ['intro', 'running', 'break'].includes(bout.status) && !bout.paused : !paused && beat >= 0)
-    const poll = fans.frame({ key, beat, battle: !!bout, enabled: demo || link.ready, accept })
-    if (!bout && poll.pick >= 0 && accept) {
+      (relay
+        ? relay.canVote && !relay.paused
+        : bout
+          ? ['intro', 'running', 'break'].includes(bout.status) && !bout.paused
+          : !paused && beat >= 0)
+    const poll = fans.frame({
+      key,
+      beat,
+      battle: !!bout || !!relay,
+      enabled: demo || link.ready,
+      accept,
+    })
+    if (relay?.canVote && !hold && !relay.paused) relayVotes(relay.id, poll.votes)
+    if (!relay && !bout && poll.pick >= 0 && accept) {
       plan.dance = poll.pick === 0 ? 5 : 36
       // The voted phrase always spans four song beats, even if host rehearsal speed differs.
       plan.rate = 1
@@ -326,6 +343,9 @@ export function liveDesk({
     frame,
     shut,
     pause,
+    get connected() {
+      return !!output && (demo || link.ready)
+    },
     get canvas() {
       return output ? feed.canvas : null
     },

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#08080e">
-<title>Cypher Studio 9 · Live Rap Arena</title><style>/*css*/</style>
+<title>Cypher Studio 10 · Live Rap Arena</title><style>/*css*/</style>
 </head>
 <body>
 <canvas id="world" aria-label="3D concert arena. Drag to orbit and scroll to zoom."></canvas>
@@ -14,6 +14,7 @@
  <nav aria-label="Mode">
   <button data-id="show" class="active" aria-pressed="true"><i data-icon="AudioLines"></i>Showcase</button>
   <button data-id="versus" aria-pressed="false"><i data-icon="Swords"></i>Battle</button>
+  <button data-id="relay" aria-pressed="false" title="Mic Relay (T)"><i data-icon="Mic"></i>Mic Relay</button>
  </nav>
  <div class="row tools"><button data-id="live" id="liveTool" title="TikTok LIVE output (L)" aria-label="TikTok LIVE output"><i data-icon="Radio"></i><span>LIVE</span></button><button id="battleCam" data-id="host" hidden title="Host camera (G)" aria-label="Host camera"><i data-icon="Move3d"></i></button>
   <button data-id="sound" aria-label="Mute" title="Mute (M)"><i data-icon="Volume2"></i></button>
@@ -55,6 +56,7 @@
  </div>
 </main>
 <button class="bubble record" data-id="stop" hidden><span></span>Stop &amp; save</button>
+<section id="relayStage" hidden></section>
 <section id="arena" hidden></section>
 <aside id="popup" hidden></aside>
 <aside id="drawer" hidden></aside>
@@ -65,4 +67,3 @@
 <div id="boot"><div class="wordmark">CYPHER</div><div class="meter"></div><small>Setting the stage</small></div>
 <script>/*app*/</script>
 </body></html>
-

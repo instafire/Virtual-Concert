@@ -138,6 +138,7 @@ export async function engine(canvas, data) {
       {
         ...opts.dressing,
         bout: opts.bout,
+        relay: opts.relay,
         looks: opts.looks,
         speech: opts.speech,
         fit: opts.costume,
@@ -211,6 +212,7 @@ export async function engine(canvas, data) {
       opts.screen === 3 && !opts.monitor,
       calls,
       opts.bout,
+      opts.relay,
     )
     const x = actors[0].position.x
     const mode = camera === 5 ? [0, 1, 2, 0, 4, 3, 1, 0][Math.floor(beat / 8) % 8] : camera
@@ -320,6 +322,35 @@ export async function engine(canvas, data) {
       }
       shot = opts.bout || preview ? -1 : bar
     }
+    if (opts.relay && camera === 5) {
+      const r = opts.relay
+      const i = Math.floor(r.phase / 4),
+        u = (r.phase % 4) / 4
+      const dir = r.index % 2 === 0 ? 1 : -1
+      const shotList = [
+        [dir * (0.66 - 1.13 * u), 1.35, 5.86 - 0.25 * u, x, 1.23, 2.8, 39],
+        [dir * (-4.41 + 0.89 * u), 1.88 - 0.49 * u, 8.45, 0, 1.32, 1.31, 44],
+        [dir * (0.95 - u * 1.88), 1.88 - u * 0.42, 10.31 - 0.78 * u, 0, 1.53, 1.51, 42],
+        [dir * (1.72 - u), 0.92 + u * 0.34, 6.39 - u * 0.33, x, 1.23, 2.83, 35],
+      ]
+      frames[mode] =
+        r.part === 'verse'
+          ? shotList[i % 4]
+          : r.part === 'intro'
+            ? i === 0
+              ? shotList[0]
+              : frames[0]
+            : frames[0]
+      if (r.dancer) {
+        const { x, z } = actors[r.spot + 1].position
+        const side = Math.sign(x)
+        frames[mode] =
+          i % 2 === 0
+            ? [x + 0.65 * side + 0.49 * u, 1.27, z + 4.55, x, 1.02, z, 35]
+            : [x * 1.13, 2.02 - 0.68 * u, z + 6.26, x * 0.72, 1.12, z, 41]
+      }
+      shot = r.part + '-' + r.id + '-' + i + '-' + r.dancer
+    }
     const cutNow = shot !== null && shot !== lastShot
     lastShot = shot
     const [cx, cy, cz, tx, ty, tz, fov] = frames[mode]
@@ -337,10 +368,13 @@ export async function engine(canvas, data) {
       ],
       cutNow,
     )
-    const goal =
-      opts.studio && innerWidth >= 900
-        ? innerWidth - document.getElementById('drawer').getBoundingClientRect().left
-        : 0
+    const setup = opts.relay?.part === 'setup'
+    const sidePanel = setup
+      ? document.querySelector('.relayCard')
+      : opts.studio
+        ? document.getElementById('drawer')
+        : null
+    const goal = sidePanel && innerWidth >= 900 ? innerWidth - sidePanel.getBoundingClientRect().left : 0
     sidebar += (goal - sidebar) * (1 - Math.exp(-dt * 11))
     if (sidebar > 0.5) {
       const ratio = 1 - (sidebar / innerWidth) * 0.715
@@ -393,7 +427,10 @@ export async function engine(canvas, data) {
       opts.program.portrait(canvas)
       mainPass.camera = original
     }
+    // Both views share this frame's performers, lights and shadow casters.
+    if (opts.program) gl.shadowMap.autoUpdate = false
     comp.render()
+    gl.shadowMap.autoUpdate = true
     opts.program?.finish(canvas)
     first = false
   }

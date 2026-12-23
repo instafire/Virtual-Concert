@@ -42,6 +42,7 @@ const info = {
   ),
   crowd: data('assets/crowd.mp3', 'audio/mpeg'),
   lyrics: JSON.parse(read('assets/lyrics.json')),
+  night: data('assets/night-shift.mp3', 'audio/mpeg'),
   beds: ['battle', 'cipher', 'skyline'].map((n) => data('assets/' + n + '.mp3', 'audio/mpeg')),
   verses: Array.from({ length: 16 }, (_, i) => data('assets/verse' + i + '.mp3', 'audio/mpeg')),
   knox: data('assets/knox.mp3', 'audio/mpeg'),

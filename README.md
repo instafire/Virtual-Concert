@@ -1,8 +1,8 @@
 # Virtual Concert
 
-Direct a live 3D show or host a rap battle in **Cypher Studio 9**. Choose from 16 artists, choreograph six dancers with 180 moves, and control the cameras, lighting and video wall. Open the [TikTok LIVE guide](#broadcast-with-tiktok-live-studio) to set up a portrait show and chat voting.
+Direct a live 3D show or host a rap battle in **Cypher Studio 10**. In [Mic Relay](#run-a-mic-relay) the audience chooses who gets the next verse. Choose from 16 artists, choreograph six dancers with 180 moves, and control the cameras, lighting and video wall. Open the [TikTok LIVE guide](#broadcast-with-tiktok-live-studio) to set up a portrait show and chat voting.
 
-[Download for Windows](https://github.com/instafire/Virtual-Concert/releases/download/v9.0.0/Cypher-Studio-9.exe) · [Download the offline HTML game](https://github.com/instafire/Virtual-Concert/releases/download/v9.0.0/Cypher-Studio-9.html) · [Watch the portrait show](https://github.com/instafire/Virtual-Concert/releases/download/v9.0.0/Cypher-Studio-9-LIVE.mp4) · [All release files](https://github.com/instafire/Virtual-Concert/releases/tag/v9.0.0)
+[Download for Windows](https://github.com/instafire/Virtual-Concert/releases/download/v10.0.0/Cypher-Studio-10.exe) · [Download the offline HTML game](https://github.com/instafire/Virtual-Concert/releases/download/v10.0.0/Cypher-Studio-10.html) · [Watch the Mic Relay rehearsal](https://github.com/instafire/Virtual-Concert/releases/download/v10.0.0/Cypher-Studio-10-Relay.mp4) · [All release files](https://github.com/instafire/Virtual-Concert/releases/tag/v10.0.0)
 
 ![Six dancers perform on the illuminated Virtual Concert stage with the artist at center stage](docs/stage.jpg)
 
@@ -24,15 +24,45 @@ Press **Ctrl+C** to stop the server. Run `npm test` after building for the chore
 
 ## Launch
 
-- **Windows** • Double-click **Cypher-Studio-9.exe**. This unsigned portable app hosts the embedded game only at the loopback address on your PC and opens the default browser. It normally uses port 48672 and selects a free port if needed. It installs nothing. After the game stops sending heartbeats, the host closes in about two and a half minutes. Reopen the launcher if you need to refresh a long-suspended tab.
-- **Offline** • Open **Cypher-Studio-9.html** directly in Chrome or Edge for the built-in tracks, battle, local files and recording. The HTML and Windows versions contain the same game. The HTML file needs a local HTTP origin for YouTube.
+- **Windows** • Double-click **Cypher-Studio-10.exe**. This unsigned portable app hosts the embedded game only at the loopback address on your PC and opens the default browser. It normally uses port 48672 and selects a free port if needed. It installs nothing. After the game stops sending heartbeats, the host closes in about two and a half minutes. Reopen the launcher if you need to refresh a long-suspended tab.
+- **Offline** • Open **Cypher-Studio-10.html** directly in Chrome or Edge for the built-in tracks, battles, Mic Relay, local files and recording. The HTML and Windows versions contain the same game. The HTML file needs a local HTTP origin for YouTube.
 - **Source build** • The build produces **Cypher.html**. On Windows, `build-windows.ps1` builds the portable launcher with the .NET Framework compiler. The repository includes all runtime assets. No art, voice or external 3D tools are required to build the game.
+
+## Run a Mic Relay
+
+Press **T** in Showcase or click **Mic Relay**. For a quick first show, click **Clear**, pick **Nova**, **Vesper**, **Vale** and **Atlas** in that order, keep **Night Shift** selected, and click **Start relay**. MC Knox opens the set and introduces the beat. Each artist performs their recorded verse over the same instrumental. The six dancers have a different four-bar sequence for every artist.
+
+![Mic Relay with the numbered performer lineup and the six dancers on stage](docs/relay.jpg)
+
+### Set the running order
+
+- Pick 2–16 performers. Tap a selected portrait to remove it, then tap it again to move it to the end. **Shuffle** reorders the selection. **All 16** fills the stage schedule.
+- Choose **Night Shift**, **Aftershock**, **Low end** or **Skyline**. Each beat runs at 96 BPM. A set has a five-second opening and a two-and-a-half-second finale.
+- Enable **Dance breaks** for two eight-beat solos after each verse. The director follows each dancer as the rest of the crew answers their moves. Knell and Rin open the rotation, followed by Ace and Lumi, then Dash and Skye.
+- Enable **Repeat set** for a continuous show. The next set shuffles the other artists and places the last artist at the end, so nobody takes two consecutive verses. **End set** returns to the lineup. This browser remembers the last valid lineup, beat and show options. Recording is opt-in for each browser session.
+
+| Format | Time per artist | Voting window | Four artists | All 16 |
+| --- | --- | --- | --- | --- |
+| Verses | 10 s | 8.75 s | 47.5 s | 2 min 47.5 s |
+| Verses and dance breaks | 20 s | 18.75 s | 1 min 27.5 s | 5 min 27.5 s |
+
+### Pick the next artist
+
+When two or more artists are waiting, **A** and **B** are the next two in line. A tie or no votes keeps A first. Choosing B moves them ahead of A. Everyone still performs once per set. Tap a candidate to take control or tap your pick again to hand the choice back to chat. The selection locks two beats before the handoff.
+
+To test this without broadcasting, press **L**, choose **Open output** and check **Rehearse without a TikTok connection**. Leave **Artist titles, scores and vote graphics** on. Start the example lineup, press **L** during Nova’s verse, and use **Vote B**. Vale goes next. Choose **B · Atlas** as the host during Vale’s turn and Vesper will close. To use real votes, turn off rehearsal and [connect TikFinity](#let-viewers-participate). Dance breaks give viewers more time if the stream runs behind the game.
+
+| Viewers choose | Host takes control | Crew solo |
+| --- | --- | --- |
+| ![Nova with a visible rehearsal ballot](docs/relay-vote.jpg) | ![Vale performing with Atlas selected by the host](docs/relay-host.jpg) | ![Knell featured in a dance break](docs/relay-solo.jpg) |
+
+**P** pauses the set. **G** opens manual camera controls. For a local video, check **Record** before starting. Open the LIVE output first for a 720 × 1280 portrait recording, or leave it closed to capture the main stage. The browser saves a file at the finale or when you end the set. For long repeat shows, use **Stop & save** to limit recording memory. Intermission mutes the show but the clock keeps running until you pause.
 
 ## Broadcast with TikTok LIVE Studio
 
 The **LIVE** panel creates a separate 9:16 window at 720 × 1280 with a target of 30 frames per second. You control the game from the original browser window. TikTok LIVE Studio handles the actual stream. Cypher never asks for your TikTok login or stream key. You need an account with [TikTok LIVE access](https://support.tiktok.com/en/live-gifts-wallet/tiktok-live/issues-with-tiktok-live) and access to LIVE Studio.
 
-![Operator controls and audio meter in Cypher Studio 9](docs/live-desk.jpg)
+![Operator controls and audio meter in the LIVE panel](docs/live-desk.jpg)
 
 ### Start a private rehearsal
 
@@ -56,7 +86,7 @@ For a walkthrough of adding a capture window, see [Window capture in LIVE Studio
 | Portrait director | A vertical camera follows the lead, featured dancers, MC Knox and the active rapper. |
 | Full stage + close-up | The operator's stage view above a separate close-up. Use Front row for the whole crew. |
 | Host camera | A vertical center crop of the selected shot. Use **G** and the host controls to frame it. |
-| Titles and scores | Artist and song graphics, round scores, verdicts and optional fan votes. Turn them off for a clean picture. |
+| Artist titles, scores and vote graphics | Artist and song graphics, round scores, verdicts and optional fan votes. Turn them off for a clean picture. |
 | Intermission | A moving break screen with the game muted. Playback and the match clock continue. Pause them separately with **Space** or **P**. Mute any external microphone in LIVE Studio. |
 
 Keep both browser windows open and visible. If the frame rate drops, use **Settings → Graphics quality → Performance**. **YouTube** plays in a separate embedded player on the host screen. The output and recordings cannot include the embedded video. Use the built-in tracks or your own cleared local media. Desktop audio capture can still pick up other sounds, including YouTube.
@@ -66,6 +96,7 @@ Keep both browser windows open and visible. If the frame rate drops, use **Setti
 Streaming works without any event service. For optional chat and reactions, connect [TikFinity Desktop](https://tikfinity.zerody.one/) to your TikTok LIVE on this PC. Check its Event API, then open **LIVE → Audience controls → Connect** in Cypher. This reads events from `ws://localhost:21213/`. **Connected** confirms only the local WebSocket. Check the recognized event count while a viewer sends a vote to verify the full connection. Allow local network access for the game if your browser asks. Use **Disconnect** to stop listening.
 
 - In **Showcase**, chat **A** or **1** for Crew wave, **B** or **2** for Spin out. The winner performs for four beats at the start of the next 16-beat window. Ties keep the current choreography.
+- In **Mic Relay**, vote **A** or **B** to choose the next artist. Voting stays open during dance breaks until the final two beats.
 - In **Battle**, A and B represent the two performers. The final fan tally stays separate from the rhythm score and MC Knox's verdict. Each viewer gets one vote per poll and can switch sides.
 - When effects are enabled, every 100 received likes can cue sparks. Follows and shares can trigger confetti. A shared 5.5-second cooldown limits bursts.
 - **Rehearse** tests votes and effects locally with a visible rehearsal label. Start playback before testing. Turn rehearsal off to connect TikFinity. No chat content or usernames appear on the stage. The game keeps voter identifiers in memory for the current poll and clears them when it resets or disconnects.
@@ -159,7 +190,7 @@ For a custom song, tap **Tap tempo** on several consecutive beats or set the BPM
 
 ## Host camera
 
-Open **Host camera** or press **G** in Showcase or Battle. Start from Front row, Close-up, Stage left, Stage right, Crane, Director, From backstage, Pit cam, Crew left, Crew right, Dance floor or Crew director. In Showcase, Crew director follows the trios and soloists on four-count cuts. Director cycles through shots every eight beats. In Battle, Director uses verse changes for close shots, reverse angles and two-person views. Press **G** and choose **Director** in the camera list. Move the camera to take over a shot. Lower Camera speed for precision work. The controls work while the performance continues.
+Open **Host camera** or press **G** in Showcase, Battle or Mic Relay. Start from Front row, Close-up, Stage left, Stage right, Crane, Director, From backstage, Pit cam, Crew left, Crew right, Dance floor or Crew director. In Showcase, Crew director follows the trios and soloists on four-count cuts. Director cycles through shots every eight beats. In Battle, Director uses verse changes for close shots, reverse angles and two-person views. Press **G** and choose **Director** in the camera list. Move the camera to take over a shot. Lower Camera speed for precision work. The controls work while the performance continues.
 
 | Control | Action |
 | --- | --- |
@@ -240,9 +271,10 @@ Mouth shapes follow jaw, rounding and width estimates from the original vocals a
 
 | Key | Action |
 | --- | --- |
-| Space | Play or pause in Showcase, tap your corner in Solo |
+| Space | Play or pause in Showcase and Mic Relay, tap your corner in Solo |
 | Left and right | Seek five seconds in Showcase |
 | C | Cycle cameras |
+| T | Open Mic Relay from Showcase |
 | L | TikTok LIVE output and audience controls |
 | G | Host camera |
 | B | Dance studio |
@@ -254,18 +286,22 @@ Mouth shapes follow jaw, rounding and width estimates from the original vocals a
 | H | Hide or restore the interface |
 | M | Mute or unmute |
 | F | Amber beat during a match, full screen in Showcase |
-| P | Pause or resume a hosted battle |
-| Escape | Close a menu, leave Battle or reset the view |
+| P | Pause or resume a hosted battle or relay |
+| Escape | Close a menu, leave Battle or Mic Relay, or reset the view |
 
 If performance drops, choose **Settings → Graphics quality → Performance**. This lowers the render resolution and turns off bloom and dynamic shadows. Stage geometry and motions are designed for the performance cameras. At extreme angles you may see clipping at clothing seams or through the venue. The characters and crowd are stylized real-time models.
 
 ## Voice and music assets
+
+The game includes the finished **Night Shift** beat. Run `node nocturne.cjs` with FFmpeg installed to regenerate the 20-second stereo loop in `assets/night-shift.mp3`.
 
 The game build uses the finished audio and mouth curves from **assets**. Python and a speech model are optional authoring dependencies. Run **articulation.py** to regenerate the original vocal envelopes using the included dry phrases. **beds.py** writes the two additional instrumentals. These scripts use NumPy, SciPy, SoundFile and FFmpeg.
 
 **host_audio.py** contains the MC script and the additional performers' lyrics. It creates the host audio, timestamps, mouth curves and 12 additional battle verses. Run `python host_audio.py MODEL_FOLDER` with the separately obtained Kokoro v1.0 ONNX files **model_quantized.onnx**, **tokenizer.json**, **am_fenrir.bin**, **af_bella.bin**, **am_echo.bin** and **af_heart.bin** in that folder. The script also uses ONNX Runtime, espeakng-loader and phonemizer. It caches dry takes in **takes**. For edits, remove the relevant cached take before regenerating. Then rebuild the HTML.
 
 ## Tests
+
+Run `npm run test:relay` after building to test the set schedule, all roster sizes, repeating shows, dancer solos, audience voting and host overrides. Chrome also records a four-artist performance and checks saved settings and switching modes. Set `SNAPS=1` to keep the recording and screenshots.
 
 Run `npm run test:live` after building for audience event parsing, simulated TikFinity events, local connection retry, two-window rendering, intermission, audio metering, portrait capture and battle controls. These tests do not broadcast or use a TikTok account.
 
@@ -286,6 +322,9 @@ The optional `npm run test:youtube` check needs the local server and internet ac
 | File | Responsibility |
 | --- | --- |
 | src/main.js | Media transport, waveform, menus, tempo and per-frame state |
+| src/relay.js | Mic Relay lineup, show controls and recording |
+| src/relay-score.js | Verse order, votes, dance breaks and repeat timing |
+| src/relay-audio.js | Music, spoken cues, crowd and verse playback |
 | src/live.js | LIVE panel, output window, audio meter and capture lifecycle |
 | src/program.js | Portrait camera, split layout and audience graphics |
 | src/audience.js | Optional TikFinity connection, voting and rate-limited effects |
@@ -336,4 +375,3 @@ The choreography is an original procedural interpretation of social dance steps 
 - [Red Bull, Juste Debout hip-hop final, battle context](https://www.redbull.com/mea-en/videos/hip-hop-final-juste-debout-2017)
 
 See NOTICES.txt for the dependency licenses, MakeHuman asset credits and the speech model, and ARTWORK.md for the five generated stage graphics and their prompts.
-

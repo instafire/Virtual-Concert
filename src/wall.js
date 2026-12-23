@@ -39,7 +39,29 @@ void main(){
    float streak=exp(-100.*pow(abs(uv.x-.23*uv.y-fract(t*.13)*1.8+.5),2.));
    label*=.92+.14*pulse+.36*streak;
    label*=.28+.73*smoothstep(.055,.30,uv.y);
-   if(cueMode>1.5){
+   if(cueMode>2.5){
+     // Symmetric light tunnels flank the entry titles and pulse with each handoff.
+     vec2 p=vec2(abs(uv.x-.5)*2.333,uv.y-.50);
+     vec2 van=p-vec2(.96,.026);
+     float d=length(van);
+     float angle=atan(van.y,van.x);
+     float phase=log(.077+d)*6.3-t*.34;
+     float ring=abs(fract(phase)-.5);
+     float veil=smoothstep(.22,.93,p.x);
+     float band=1.-smoothstep(.024,.084,ring);
+     float ray=pow(max(0.,cos(angle*17.+sin(t*.46)*2.+d*6.)),13.);
+     float track=pow(.5+.5*cos(angle*3.+t*1.35+d*5.),3.);
+     vec3 cold=mix(vec3(.088,.072,.94),vec3(1.,.048,.269),.5+.5*sin(t*.196));
+     vec3 hue=mix(cold,tint,.37+.36*sin(d*8.+t*.43));
+     float shape=abs(p.y+.013*sin(t+p.x*6.));
+     c=vec3(.014,.006,.025)+hue*(.062+.067*pic.b);
+     c+=veil*hue*(.29+.62*band+.30*ray+.79*band*track)*(.69+.33*pulse);
+     c+=veil*vec3(.82,.78,1.)*band*ray*.42;
+     c+=tint*exp(-d*10.)*(1.22+.64*pulse);
+     c+=tint*exp(-shape*27.)*.16;
+     vec4 type=texture2D(cues,uv);
+     c=mix(c,type.rgb*(1.02+.12*pulse),type.a);
+   }else if(cueMode>1.5){
      c=texture2D(cues,uv).rgb*(.89+.11*pulse);
    }else if(cueMode>.5){
      vec4 words=texture2D(cues,uv);
@@ -359,6 +381,74 @@ export async function videoWall(scene, data) {
     }
     cueTex.needsUpdate = true
   }
+  const relayTex = canvas(1680, 720, () => {})
+  let relayKey = ''
+  function relayArt(r) {
+    const key = [r.part, r.current, r.total, r.index, r.lap, Math.floor(r.phase), r.next, r.locked].join(
+      '/',
+    )
+    if (key === relayKey) return
+    relayKey = key
+    const g = relayTex.image.getContext('2d')
+    const intro = r.part === 'intro',
+      setup = r.part === 'setup'
+    const finish = r.part === 'done' || r.part === 'outro'
+    const title = r.dancer
+      ? r.dancer.toUpperCase()
+      : setup
+        ? 'MIC RELAY'
+        : finish
+          ? 'ONE LOVE'
+          : intro
+            ? 'MC KNOX'
+            : artists[r.current].name.toUpperCase()
+    const count = intro ? 8 : finish ? 4 : 16
+    g.clearRect(0, 0, 1680, 720)
+    g.save()
+    g.translate(840, 277)
+    g.transform(1, 0, -0.108, 1, 0, 0)
+    g.textAlign = 'center'
+    g.font = '235px Anton'
+    g.lineWidth = 3
+    g.strokeStyle = '#faffff55'
+    g.strokeText(title, 0, 56, 1100)
+    g.shadowBlur = 34
+    g.shadowColor = '#09041b'
+    const ramp = g.createLinearGradient(0, -149, 0, 47)
+    ramp.addColorStop(0, '#fff')
+    ramp.addColorStop(0.6, '#fff7e1')
+    ramp.addColorStop(1, '#efa978')
+    g.fillStyle = ramp
+    g.fillText(title, 0, 42, 1100)
+    g.restore()
+    g.textAlign = 'center'
+    g.font = '800 32px Inter'
+    g.fillStyle = '#b1fff6'
+    const label = r.dancer
+      ? 'DANCE BREAK    /    ' + artists[r.current].name.toUpperCase()
+      : setup
+        ? 'ON DECK    /    ' + r.total + ' ARTISTS'
+        : finish
+          ? 'MIC RELAY    /    FINALE'
+          : intro
+            ? 'WELCOME TO THE MIC RELAY'
+            : 'MIC RELAY    /    VERSE ' +
+              String(r.index + 1).padStart(2, '0') +
+              ' OF ' +
+              String(r.total).padStart(2, '0')
+    g.fillText(label, 840, 81, 1110)
+    const width = 888 / count
+    for (let k = 0; k < count; k++) {
+      g.fillStyle = k === Math.floor(r.phase) ? '#ffffff' : k < r.phase ? '#ffbd62' : '#ffffff42'
+      g.fillRect(396 + k * width, 376, width - 7, 10)
+    }
+    if (r.locked && r.next != null) {
+      g.font = '800 32px Inter'
+      g.fillStyle = '#fff'
+      g.fillText('NEXT   /   ' + artists[r.next].name.toUpperCase(), 840, 446)
+    }
+    relayTex.needsUpdate = true
+  }
   const uniforms = {
     cues: { value: cueTex },
     cueMode: { value: 0 },
@@ -415,12 +505,13 @@ export async function videoWall(scene, data) {
     }
   let clip = null,
     source = null
-  return function (t, a, preview, pulse, color, media, feed, side, track, stream, calls, bout) {
+  return function (t, a, preview, pulse, color, media, feed, side, track, stream, calls, bout, relay) {
     const u = uniforms
     if (calls) drawCue(calls)
     if (bout) drawFight(bout)
-    u.cues.value = bout ? fightTex : cueTex
-    u.cueMode.value = bout ? 2 : calls ? 1 : 0
+    if (relay) relayArt(relay)
+    u.cues.value = relay ? relayTex : bout ? fightTex : cueTex
+    u.cueMode.value = relay ? 3 : bout ? 2 : calls ? 1 : 0
     u.styleId.value = calls?.genre ?? 5
     const index = Math.floor(t / 2) % 48
     const line = side && track >= 0 && ![7, 43, 47].includes(index) ? data.lyrics[track][index] : null

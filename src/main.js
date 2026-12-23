@@ -1,10 +1,12 @@
+import { micRelay } from './relay.js'
 import { liveDesk } from './live.js'
 import { lineup } from './lineup.js'
 import { tracks, tempos, genres, accents } from './genres.js'
 import { danceStudio } from './studio.js'
-import { score, defaults, rhythms } from './score.js'
+import { score, defaults, rhythms, relayPlan } from './score.js'
 import { parseYouTube, youtube } from './youtube.js'
 import {
+  Mic,
   Radio,
   AudioLines,
   Move3d,
@@ -47,6 +49,7 @@ import { looks } from './gig.js'
 import { battle } from './battle.js'
 import { recorder } from './recorder.js'
 const icons = {
+  Mic,
   Radio,
   AudioLines,
   Move3d,
@@ -329,7 +332,8 @@ const palettes = [0, 1, 2, 3, 3, 2, 3, 4, 0, 2, 4, 0, 1, 0, 3, 4]
 const live = liveDesk({
   drawer,
   heading,
-  getMeter: () => (duel.active ? duel.meter : analyser),
+  getMeter: () => (relay.active ? relay.meter : duel.active ? duel.meter : analyser),
+  relayVotes: (id, counts) => relay.receive(id, counts),
   volume,
   sparks: jets,
   confetti: () => actions.confetti(),
@@ -345,6 +349,40 @@ const record = recorder(
   },
   notify,
 )
+let previousCamera = 0
+const relay = micRelay({
+  record,
+  icon,
+  notify,
+  closePanel: close,
+  volume: () => (s.muted || live.hold ? 0 : s.volume),
+  fx(big) {
+    jets()
+    if (big) confetti = performance.now() / 1000
+  },
+})
+function leaveRelay() {
+  if (!relay.active) return
+  relay.quit()
+  s.camera = previousCamera
+  hostLabel()
+  mode(false)
+}
+function enterRelay() {
+  if (relay.active) return
+  if (duel.active) duel.quit()
+  record.stop()
+  p.pause()
+  close()
+  if (document.body.classList.contains('clean')) clean()
+  previousCamera = s.camera
+  if (!E.host.active && s.camera === 0) {
+    s.camera = 5
+    hostLabel()
+  }
+  relay.setup()
+  mode(true)
+}
 const duel = battle({
   record,
   icon,
@@ -381,9 +419,10 @@ function mode(on) {
   }
   $('battleCam').hidden = !on
   $('hud').hidden = on
-  for (const k of ['show', 'versus']) {
-    btn(k).classList.toggle('active', (k === 'versus') === on)
-    btn(k).setAttribute('aria-pressed', (k === 'versus') === on)
+  const selected = on ? (relay.active ? 'relay' : 'versus') : 'show'
+  for (const k of ['show', 'versus', 'relay']) {
+    btn(k).classList.toggle('active', k === selected)
+    btn(k).setAttribute('aria-pressed', k === selected)
   }
 }
 function clock(n) {
@@ -410,6 +449,7 @@ function volume() {
   p.volume = v
   yt.volume(v)
   duel.mute(v)
+  relay.mute(v)
   if (cheerGain) cheerGain.gain.value = v * 0.32
   btn('sound').innerHTML = icon(v ? 'Volume2' : 'VolumeX')
   label('sound', v ? 'Mute (M)' : 'Unmute (M)')
@@ -602,7 +642,7 @@ function choose(i, autoplay = false) {
   if (autoplay) play()
 }
 function play() {
-  if (duel.active) return
+  if (duel.active || relay.active) return
   if (yt.active) {
     yt.play()
     return
@@ -636,6 +676,7 @@ function prepareAnalysis() {
     })
 }
 async function load(file) {
+  leaveRelay()
   if (!file) return
   if (duel.active) duel.quit()
   close()
@@ -682,7 +723,7 @@ p.addEventListener('ended', () => {
     playing()
     return
   }
-  if (!s.custom && !duel.active) choose(s.track + 1, true)
+  if (!s.custom && !duel.active && !relay.active) choose(s.track + 1, true)
   else playing()
 })
 p.addEventListener('error', () => {
@@ -997,6 +1038,7 @@ function showMenu() {
         ['Orbit / zoom', 'Drag / scroll'],
         ['Host camera', 'G'],
         ['TikTok LIVE output', 'L'],
+        ['Mic Relay', 'T'],
         ['Reset camera', 'Home'],
         ['Show controls', 'O'],
         ['Artists & outfits', 'V'],
@@ -1035,6 +1077,10 @@ function camera(i) {
 function jets() {
   burst = performance.now() / 1000
   if (duel.active || !s.volume || s.muted || live.hold) return
+  if (relay.active) {
+    relay.cheer()
+    return
+  }
   prepareAnalysis()
   audioCtx.resume()
   if (!sample) {
@@ -1189,10 +1235,13 @@ const actions = {
     volume()
     if (menu === 'settings') showMenu()
   },
+  relay: enterRelay,
   versus: () => {
+    leaveRelay()
     if (!duel.active) duel.setup(s.artist)
   },
   show: () => {
+    leaveRelay()
     if (duel.active) duel.quit()
     close()
   },
@@ -1231,6 +1280,7 @@ document.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase()
   if (k === 'escape') {
     if (menu) close()
+    else if (relay.active) leaveRelay()
     else if (duel.active) {
       if (!duel.dismiss()) duel.quit()
     } else if (!$('restore').hidden) clean()
@@ -1243,6 +1293,16 @@ document.addEventListener('keydown', (e) => {
     !(e.target === $('scrub') && k === ' ')
   )
     return
+  if (k === 't' && !e.repeat && !duel.active) {
+    enterRelay()
+    return
+  }
+  if (relay.active && (k === 'p' || k === ' ')) {
+    if (k === ' ' && e.target.matches?.('button')) return
+    e.preventDefault()
+    if (!e.repeat) relay.pause()
+    return
+  }
   if (duel.running && ['f', 'j', 'p'].includes(k)) {
     e.preventDefault()
     if (!e.repeat) {
@@ -1279,12 +1339,12 @@ document.addEventListener('keydown', (e) => {
     return
   }
   if (e.repeat) return
-  if (k === 'r' && !duel.active) actions.record()
+  if (k === 'r' && !duel.active && !relay.active) actions.record()
   if (k === 'm') actions.sound()
   if (k === 'f') full()
   if (k === 'j') jets()
   if (k === 'k') actions.confetti()
-  if (duel.active) return
+  if (duel.active || relay.active) return
   if (k === 'v') actions.cast()
   if (k === 'b') actions.studio()
   if (k === '[' || k === ']') lab.cycle(k === '[' ? -1 : 1)
@@ -1301,6 +1361,7 @@ function readMouth(row, seconds) {
     f = x - n
   return [0, 1, 2].map((j) => ((row[3 * n + j] || 0) * (1 - f) + (row[3 * n + j + 3] || 0) * f) / 255)
 }
+const relayBins = new Uint8Array(256)
 let drive = 0.4,
   air = 0.24
 function render(ms) {
@@ -1316,7 +1377,25 @@ function render(ms) {
     video = null,
     speech = null,
     bout = null
-  if (duel.active) {
+  const pass = relay.frame(live.connected)
+  if (pass) {
+    t = pass.beat
+    artist = pass.current
+    preview = pass.part === 'setup'
+    look = [5, 6, 1, 3, 0, 4, 2][(pass.index + (pass.lap ?? 1) - 1) % 7]
+    if (pass.part === 'intro' || pass.part === 'outro') {
+      const call = pass.part === 'intro' ? (pass.phase < 5.25 ? 'intro' : 'drop') : 'rush'
+      const offset = call === 'intro' ? 0.15 : call === 'drop' ? 5.25 : 0.29
+      const pos = (pass.phase - offset) * 0.625
+      pass.hostMouth = pos < 0 ? [0, 0, 0] : readMouth(MEDIA.calls[call].mouth, pos)
+    }
+    speech =
+      pass.part === 'verse' && !pass.dancer
+        ? readMouth(MEDIA.mouths.verses[artist], pass.phase * 0.625)
+        : [0, 0, 0]
+    voice = speech[0]
+    energy = 0.42 + 0.4 * voice
+  } else if (duel.active) {
     const frame = (bout = duel.frame())
     artist = frame.artist
     t = frame.t
@@ -1348,11 +1427,20 @@ function render(ms) {
     }
     drawSeek()
   }
-  if (!duel.active && s.custom) t = Math.max(0, t - (s.offset * s.bpm) / 60)
-  const plan = score(s, artist, duel.active)
-  const choreo = lab.clock(t, time, plan, duel.active)
+  if (!pass && !duel.active && s.custom) t = Math.max(0, t - (s.offset * s.bpm) / 60)
+  const plan = pass ? relayPlan(pass) : score(s, artist, duel.active)
+  const choreo = pass
+    ? pass.part === 'outro' || pass.part === 'done'
+      ? Math.min(t, 8 + pass.lap * pass.total * pass.span + 3.06)
+      : t
+    : lab.clock(t, time, plan, duel.active)
   // Use the current audio bus. The embedded player never exposes raw audio.
-  if (!duel.active && !yt.active && analyser && !preview && !p.paused) {
+  if (pass && relay.meter && !pass.paused) {
+    relay.meter.getByteFrequencyData(relayBins)
+    drive = relayBins[1] / 255
+    air = relayBins[40] / 255
+    energy = 0.27 + 0.55 * drive + 0.18 * voice
+  } else if (!duel.active && !relay.active && !yt.active && analyser && !preview && !p.paused) {
     if (!s.custom) analyser.getByteFrequencyData(bin)
     let high = 0
     for (let i = 27; i < 98; i++) high += bin[i]
@@ -1366,6 +1454,7 @@ function render(ms) {
   plan.drive = drive
   plan.air = air
   const program = live.frame(ms, {
+    relay: pass,
     plan,
     beat: choreo,
     bout,
@@ -1379,6 +1468,7 @@ function render(ms) {
         : roster[s.track]?.track || 'Showcase',
   })
   E.render({
+    relay: pass,
     program,
     plan,
     choreo,
@@ -1389,26 +1479,26 @@ function render(ms) {
     looks: closet.looks,
     bout,
     speech,
-    clock: bout?.clock ?? time,
+    clock: pass ? t * 0.625 : (bout?.clock ?? time),
     practice: !duel.active && lab.silent(),
     t,
     artist,
     track: s.track,
-    screen: yt.active ? 3 : duel.active ? 2 : s.screen === 3 ? 4 : s.screen,
+    screen: pass ? 5 : yt.active ? 3 : duel.active ? 2 : s.screen === 3 ? 4 : s.screen,
     rings: s.rings,
     monitor: yt.active && $('ytSurface').dataset.position === 'monitor',
     voice,
     preview,
     energy,
-    formation: duel.active ? 3 : s.formation,
-    dt: bout?.paused ? 0 : dt,
+    formation: pass ? 9 : duel.active ? 3 : s.formation,
+    dt: bout?.paused || pass?.paused ? 0 : dt,
     look,
     burst: time - burst,
     smoke: s.smoke,
     lasers: s.lasers,
     video,
     camera,
-    time: bout?.clock ?? (preview ? time : frozen),
+    time: pass && !preview ? t * 0.625 : (bout?.clock ?? (preview ? time : frozen)),
   })
   if (yt.active) yt.align(E.viewCamera)
   if (!document.body.dataset.ready) {

@@ -469,8 +469,9 @@ export function cast(scene) {
       ik(l.thigh, l.shin, local(dj.torso, 0.1 * s, 0, 0), a, V(0.2 * s, 0, 1), 0.456, 0.417)
     }
     dj.root.userData.updateRig()
+    const hosting = ['intro', 'outro'].includes(view.relay?.part)
     for (const o of leads) {
-      const active = o.i === artist || !!view.bout?.players.includes(o.i)
+      const active = (!hosting && o.i === artist) || !!view.bout?.players.includes(o.i)
       const changed = o.root.visible !== active
       o.root.visible = active
       if (active) {
@@ -487,7 +488,7 @@ export function cast(scene) {
       o.room = o.destination.space
       pose(o, t, plan, 0, preview, energy, form, dt, view)
     }
-    const active = [leads[artist].root, ...crew.map((o) => o.root)]
+    const active = [hosting ? mc.root : leads[artist].root, ...crew.map((o) => o.root)]
     for (const o of crew) o.root.userData.updateRig()
     if (view.bout) active.push(leads[view.bout.players.find((k) => k !== artist)].root)
     prize.visible =
@@ -507,6 +508,13 @@ export function cast(scene) {
     if (view.bout) {
       emcee(mc, view.bout, dt, view.clock)
       active.push(mc.root)
+    } else if (hosting) {
+      emcee(
+        mc,
+        { clock: view.clock, status: 'intro', onFloor: true, hostMouth: view.relay.hostMouth },
+        dt,
+        view.clock,
+      )
     } else mc.root.visible = false
     return active
   }

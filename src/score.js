@@ -123,3 +123,52 @@ export function sampleDancer(o, t, plan, preview, dt) {
   o.lastPose = poses.map((p) => ({ ...p, arm: p.arm.clone() }))
   return { poses, beat, key }
 }
+
+// Each relay performer has a four-bar signature. The sequence resets at the
+// handoff, while the six crew members keep rotating their solo assignments.
+export const relayPhrases = [
+  [36, 145, 170, 34],
+  [56, 66, 158, 75],
+  [40, 8, 152, 46],
+  [77, 144, 165, 86],
+  [13, 148, 53, 137],
+  [57, 69, 161, 74],
+  [102, 99, 171, 103],
+  [64, 82, 160, 68],
+  [105, 168, 172, 102],
+  [76, 84, 167, 88],
+  [44, 155, 150, 37],
+  [18, 21, 157, 22],
+  [144, 157, 156, 71],
+  [104, 109, 169, 173],
+  [61, 72, 163, 70],
+  [24, 27, 176, 178],
+]
+// Two signature bars for each dancer. Other dancers face the soloist and answer.
+const solos = [
+  [152, 170],
+  [165, 166],
+  [159, 157],
+  [161, 167],
+  [171, 173],
+  [154, 163],
+]
+export function relayPlan(pass) {
+  const plan = score({ ...defaults(), dance: 0 }, pass.current)
+  plan.per = 4
+  plan.offset = 0
+  plan.mix = 0.31
+  plan.list = relayPhrases[pass.current]
+  plan.anchor = 8
+  if (pass.spot != null) {
+    plan.spot = pass.spot
+    plan.list = solos[pass.spot]
+    plan.mix = 0.14
+  }
+  if (pass.part !== 'verse') {
+    plan.anchor = 0
+    plan.list = pass.part === 'intro' ? [8, 148] : [179]
+    plan.mode = 0
+  }
+  return plan
+}

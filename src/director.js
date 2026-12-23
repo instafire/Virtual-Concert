@@ -23,6 +23,7 @@ const answerBank = [
 const solos = [2, 4, 0, 3, 1, 5]
 export function section(beat, plan) {
   const bar = Math.floor(beat / 4)
+  if (plan.spot != null) return { kind: 'Spotlight', bar, solo: plan.spot }
   const solo = solos[mod(Math.floor(bar / 4), 6)]
   const kind = plan.battle
     ? 'Exchange'
