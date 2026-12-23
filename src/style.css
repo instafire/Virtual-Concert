@@ -3263,6 +3263,36 @@ body:has(#drawer.lineup:not([hidden])) .quick {
     gap: 5px;
   }
 }
+@media (max-height: 840px) {
+  .relayCard {
+    padding-block: 13px;
+  }
+  .relayRoster button {
+    height: clamp(49px, 7.6vh, 64px);
+  }
+  .relayRoster {
+    margin: 9px 0;
+    gap: 5px;
+  }
+  .relayCard p {
+    margin: 5px 0 8px;
+  }
+  .relayOpts,
+  .relayOpts.relayBreaks {
+    margin-block: 9px;
+  }
+  .relayTitle h2 {
+    font-size: 27px;
+  }
+}
+@media (max-height: 690px) {
+  .relayCard p {
+    display: none;
+  }
+  .relayPresets {
+    margin-top: 7px;
+  }
+}
 @media (max-width: 390px) {
   nav button svg {
     display: none;

@@ -45,6 +45,7 @@ export function micRelay({ record, volume, notify, fx, icon, closePanel }) {
     return '<img alt="" draggable="false" src="' + MEDIA.portraits[i] + '">'
   }
   function setup() {
+    const scroll = root.querySelector('.relayCard')?.scrollTop || 0
     status = 'setup'
     root.hidden = false
     root.className = 'relaySetup'
@@ -68,6 +69,7 @@ export function micRelay({ record, volume, notify, fx, icon, closePanel }) {
      </div>
      <button data-relay="start" class="primary" ${n < 2 ? 'disabled' : ''}>${icon('Play')} ${n < 2 ? 'Select at least two artists' : 'Start relay'}</button>
      </div>`
+    if (scroll) root.querySelector('.relayCard').scrollTop = scroll
     $('relayBeat').onchange = (e) => {
       config.beat = +e.target.value
       save()
@@ -228,7 +230,6 @@ export function micRelay({ record, volume, notify, fx, icon, closePanel }) {
     }
     if (side !== undefined && data) return audio.pin(data.id, data.override === +side ? null : +side)
     if (status !== 'setup') return
-    const top = root.scrollTop
     if (action === 'all') config.order = first.slice()
     if (action === 'mix') config.order = shuffle(config.order.length ? config.order : first)
     if (action === 'clear') config.order = []
@@ -239,7 +240,6 @@ export function micRelay({ record, volume, notify, fx, icon, closePanel }) {
     }
     save()
     setup()
-    root.scrollTop = top
   })
   return {
     setup,
