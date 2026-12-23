@@ -1,3 +1,4 @@
+import { dolly } from './dolly.js'
 import { programCamera } from './program.js'
 import { section, traits } from './director.js'
 import { genreOf } from './genres.js'
@@ -32,6 +33,7 @@ export const cameras = [
   'Crew right',
   'Dance floor',
   'Crew director',
+  'One take',
 ]
 export async function engine(canvas, data) {
   const gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
@@ -93,6 +95,7 @@ export async function engine(canvas, data) {
   ])
   const wall = await videoWall(scene, data)
   // This camera only sees the live performers, so the video cannot sample itself.
+  const wallBlack = new T.Color(0)
   const videoCam = new T.PerspectiveCamera(35, 2.333, 0.04, 50)
   videoCam.layers.set(1)
   const videoRT = new T.WebGLRenderTarget(1008, 432, { samples: 2 })
@@ -146,8 +149,19 @@ export async function engine(canvas, data) {
       },
     )
     const info = cue(opts.choreo, opts.plan)
-    const col = lights(f, pulse, look, energy, burst, smoke, actors, opts.lasers, info.beat)
-    floor(col, f, pulse, colors[look][1])
+    const col = lights(
+      f,
+      pulse,
+      look,
+      energy,
+      burst,
+      smoke,
+      actors,
+      opts.lasers,
+      info.beat,
+      opts.production,
+    )
+    floor(col, f, pulse, colors[look][1], opts.production)
     fx(opts.confetti, actors, opts.practice ? opts.choreo : f, pulse, col, opts.rings)
     const { kind, solo } = section(info.beat, opts.plan)
     const caption =
@@ -173,7 +187,9 @@ export async function engine(canvas, data) {
     const cut = Math.floor(t / 8) % 6
     const live = !video && (opts.screen === 1 || (!preview && opts.screen === 0 && cut !== 0))
     let side = 0
-    if (live) {
+    // Prime the wall target on the loading frame. Reuse the same material
+    // variants as the main pass, including the fog shader with zero density.
+    if (live || first) {
       const x = actors[0].position.x
       const u = sin((f * PI) / 8)
       const wide = opts.screen === 1 ? cut % 2 === 1 : cut === 3
@@ -190,14 +206,14 @@ export async function engine(canvas, data) {
       videoCam.far = wide ? 50 : 3.65
       videoCam.updateProjectionMatrix()
       const sky = scene.background,
-        fog = scene.fog
-      scene.background = new T.Color(0)
-      scene.fog = null
+        density = scene.fog.density
+      scene.background = wallBlack
+      scene.fog.density = 0
       gl.setRenderTarget(videoRT)
       gl.render(scene, videoCam)
       gl.setRenderTarget(null)
       scene.background = sky
-      scene.fog = fog
+      scene.fog.density = density
     }
     wall(
       f,
@@ -245,6 +261,7 @@ export async function engine(canvas, data) {
       [0, 5.86, 8.61, 0, 1.07, 0.87, 49],
       [0, 1.395, 9.74, 0, 1.551, 2.8, 42],
     ]
+    if (camera === 12) frames[12] = dolly(f, x, !!opts.bout)
     if (opts.bout) {
       frames[0] = opts.bout.onFloor
         ? [0, 1.69, 9.82, 0, 1.13, 2.75, 39]

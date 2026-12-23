@@ -7,6 +7,9 @@ import { score, defaults, rhythms, relayPlan } from './score.js'
 import { parseYouTube, youtube } from './youtube.js'
 import {
   Mic,
+  Flame,
+  Wind,
+  Waves,
   Radio,
   AudioLines,
   Move3d,
@@ -49,6 +52,9 @@ import { looks } from './gig.js'
 import { battle } from './battle.js'
 import { recorder } from './recorder.js'
 const icons = {
+  Flame,
+  Wind,
+  Waves,
   Mic,
   Radio,
   AudioLines,
@@ -124,6 +130,9 @@ const s = {
   lasers: 0.52,
   rings: true,
   quality: 1,
+  deck: 1,
+  automation: 1,
+  marquees: true,
   screen: 0,
   volume: 0.76,
   muted: false,
@@ -135,6 +144,10 @@ let cheerGain, sample, cheerSource
 let E,
   toastTimeout,
   burst = -10,
+  flameAt = -10,
+  iceAt = -10,
+  previousBeat = -1,
+  previousShow = '',
   menu = '',
   lastTime = 0,
   frozen = 0,
@@ -840,6 +853,39 @@ function range(label, key, lo, hi, val, step, units) {
     '">'
   )
 }
+function trigger(kind) {
+  const at = performance.now() / 1000
+  if (kind === 'fire') {
+    flameAt = at
+    iceAt = -10
+  } else if (kind === 'ice') {
+    iceAt = at
+    flameAt = -10
+  } else if (kind === 'blackout') flameAt = iceAt = burst = confetti = -10
+}
+function cueShow(time, t, pass, bout, preview) {
+  const playing = pass
+    ? pass.part === 'verse' && !pass.paused
+    : bout
+      ? bout.status === 'running' && !bout.paused
+      : !paused() && !preview
+  if (!playing) return
+  const song = pass ? 'r' + pass.session : bout ? 'b' + bout.match : 's' + s.track
+  const beat = pass ? t - 8 : t
+  if (previousShow !== song || beat < previousBeat - 0.1) previousBeat = -1
+  const bar = Math.floor(beat / 16)
+  if (
+    s.automation &&
+    bar >= 0 &&
+    Math.floor(previousBeat / 16) !== bar &&
+    beat - bar * 16 < 0.85 &&
+    time - Math.max(flameAt, iceAt) > 3.5
+  ) {
+    trigger(s.automation === 2 || bar % 2 ? 'ice' : 'fire')
+  }
+  previousBeat = beat
+  previousShow = song
+}
 function showMenu() {
   let last = drawer.scrollTop
   drawer.className = ''
@@ -935,6 +981,53 @@ function showMenu() {
     return
   }
   drawer.hidden = false
+  if (menu === 'effects') {
+    drawer.innerHTML =
+      heading('Stage effects') +
+      sub('Live cues') +
+      '<div class="cueGrid">' +
+      [
+        ['fire', 'Flame', 'Flame jets', 'Y'],
+        ['ice', 'Wind', 'CO₂ jets', 'N'],
+        ['pyro', 'Sparkles', 'Sparks', 'J'],
+        ['confetti', 'PartyPopper', 'Confetti', 'K'],
+      ]
+        .map(
+          ([id, sym, label, key]) =>
+            '<button data-id="' +
+            id +
+            '">' +
+            icon(sym) +
+            '<b>' +
+            label +
+            '</b><kbd>' +
+            key +
+            '</kbd></button>',
+        )
+        .join('') +
+      '</div><button data-id="blackout" class="secondary">Clear bursts</button>' +
+      select('Automatic cues', 'automation', [
+        'Manual only',
+        'Alternate every 16 beats',
+        'CO₂ every 16 beats',
+      ]) +
+      select('LED floor', 'deck', ['Classic mirror', 'Pulse tiles', 'Orbit', 'Runway']) +
+      '<label class="ringlight"><input id="marquees" type="checkbox" ' +
+      (s.marquees ? 'checked' : '') +
+      '>Animated stage lights and meters</label>' +
+      range('Laser fans', 'lasers', 0, 100, s.lasers * 100, 1, '%') +
+      range('Stage haze and CO₂', 'smoke', 0, 150, s.smoke * 100, 5, '%') +
+      '<p>Use these shortcuts in Showcase, Battle or Mic Relay. Press I to open or close this panel.</p>'
+    for (const k of ['deck', 'automation']) $(k).onchange = (e) => (s[k] = +e.target.value)
+    $('marquees').onchange = (e) => (s.marquees = e.target.checked)
+    for (const k of ['lasers', 'smoke'])
+      $(k).oninput = (e) => {
+        s[k] = e.target.value / 100
+        $(k + 'Val').textContent = e.target.value + '%'
+      }
+    drawer.scrollTop = last
+    return
+  }
   if (menu === 'custom') {
     drawer.innerHTML =
       heading('Show controls') +
@@ -1045,6 +1138,9 @@ function showMenu() {
         ['Dance studio', 'B'],
         ['Change move', '[ / ]'],
         ['Confetti', 'K'],
+        ['Stage effects', 'I'],
+        ['Flame jets', 'Y'],
+        ['CO₂ jets', 'N'],
         ['Spark jets', 'J'],
         ['Record / save', 'R'],
         ['Mute', 'M'],
@@ -1136,6 +1232,10 @@ const actions = {
     if (menu === 'cast') drawer.scrollTop = 0
   },
   studio: () => toggleMenu('studio'),
+  effects: () => toggleMenu('effects'),
+  fire: () => trigger('fire'),
+  ice: () => trigger('ice'),
+  blackout: () => trigger('blackout'),
   confetti: () => {
     confetti = performance.now() / 1000
   },
@@ -1202,6 +1302,9 @@ const actions = {
     s.match = 1
     s.rate = 1
     lab.reset()
+    s.deck = 1
+    s.automation = 1
+    s.marquees = true
     s.smoke = 0.85
     s.lasers = 0.52
     s.rings = true
@@ -1260,6 +1363,7 @@ document.addEventListener('click', (e) => {
       menu === 'live' &&
       ['play', 'pyro', 'confetti', 'sound', 'repeat', 'next', 'prev', 'stop'].includes(key)
     ) &&
+    !(menu === 'effects' && ['play', 'pyro', 'confetti', 'sound', 'repeat', 'stop'].includes(key)) &&
     !(menu === 'studio' && ['play', 'pyro', 'confetti', 'sound', 'repeat'].includes(key))
   )
     close()
@@ -1318,6 +1422,11 @@ document.addEventListener('keydown', (e) => {
       if (duel.running) duel.hit()
       else if (!duel.active) toggle()
     }
+    return
+  }
+  if (!e.repeat && ['i', 'y', 'n'].includes(k)) {
+    if (k === 'i') actions.effects()
+    else trigger(k === 'y' ? 'fire' : 'ice')
     return
   }
   if (k === 'l' && !e.repeat) {
@@ -1467,7 +1576,17 @@ function render(ms) {
         ? tracks[s.custom.style] || 'Live performance'
         : roster[s.track]?.track || 'Showcase',
   })
+  cueShow(time, t, pass, bout, preview)
   E.render({
+    production: {
+      fire: time - flameAt,
+      ice: time - iceAt,
+      deck: s.deck,
+      marquees: s.marquees,
+      quality: s.quality,
+      drive,
+      air,
+    },
     relay: pass,
     program,
     plan,

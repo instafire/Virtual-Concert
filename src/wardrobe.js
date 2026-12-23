@@ -1,6 +1,7 @@
 import { bodyMaterial } from './faces.js'
 import * as T from 'three'
 import { V, canvas } from './parts.js'
+import { handShapes } from './hands.js'
 let models, shoes
 const footwear = {}
 const loader = new T.TextureLoader()
@@ -55,7 +56,7 @@ function hands(rig) {
     index.setXYZW(j, right ? 7 : 2, right ? 12 : 11, 0, 0)
     weight.setXYZW(j, 1 - blend, blend, 0, 0)
   }
-  return geo
+  return handShapes(geo, rig.joints[2], false)
 }
 export async function loadWardrobe(data) {
   shoes = await texture(data.shoe, true)
@@ -92,7 +93,7 @@ export async function loadWardrobe(data) {
         shoes: geometry(rig.boots),
         arms: hands(rig),
         booth: i === 5 ? geometry(rig.arms, 2, rig.joints[2][2] + 0.019) : null,
-        grip: geometry(rig.arms, true, rig.joints[2][2] + 0.036),
+        grip: handShapes(geometry(rig.arms, true, rig.joints[2][2] + 0.036), rig.joints[2], true),
         waist: rig.waist ? geometry(rig.waist) : null,
       }
     }),
@@ -193,16 +194,25 @@ function garmentMaterial(model, person, fit) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
       ...dyes,
+      momentum: (m.userData.sway = { value: V() }),
       company: { value: person.dancer || 0 },
       printInk: { value: art },
       cut: { value: style },
       gain: { value: [5.74, 1.6, 2.05, 2.1, 4, 3.6, 2.3, 3.23, 3.7, 2.31][style] },
     })
     s.vertexShader =
-      'attribute float panel;varying float clothPanel;varying vec3 textile;\n' +
+      'uniform vec3 momentum; attribute float panel;varying float clothPanel;varying vec3 textile;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n clothPanel=panel;textile=position;',
+        `#include <begin_vertex>
+           clothPanel=panel;textile=position;
+           float hem=panel*(1.-smoothstep(.08,.33,position.y))*smoothstep(-.16,-.07,position.y);
+           hem*=1.-smoothstep(.16,.26,abs(position.x));
+           float fold=sin(position.x*87.+position.y*15.);
+           transformed.x+=.087*hem*momentum.x;
+           transformed.z+=hem*sign(position.z)*(.002+.075*abs(momentum.y)+.045*abs(momentum.x))*(1.+.54*fold);
+           transformed.y+=hem*momentum.y*.119;
+           `,
       )
     s.fragmentShader =
       'varying float clothPanel;varying vec3 textile;uniform vec3 jacket,denim,piping;uniform float gain,cut,company;uniform sampler2D printInk;\n' +
@@ -262,6 +272,23 @@ function garmentMaterial(model, person, fit) {
     float rib=abs(y+.63*x-.391);
     cotton=mix(cotton,piping*(.33+lightness),sleeve*(1.-smoothstep(.006,.009,rib)));
   }
+  float seamAA=max(.0006,fwidth(y));
+  float thread=.5+.5*sin(837.*y);
+  float edge=(1.-smoothstep(.001,.002+seamAA,abs(z-.001)))*smoothstep(.112,.173,x);
+  jeans*=1.-.23*edge;
+  jeans+=edge*thread*(.016+.037*piping);
+  // The ribbed binding, reflective tabs and zipper teeth use rest-space
+  // coordinates so they move with the sleeve and front panel.
+  if(cut==0.||cut==4.||cut==2.){
+    float chest=smoothstep(.041,.117,z)*(1.-smoothstep(.155,.194,x));
+    float zipper=chest*(1.-smoothstep(.002,.004+seamAA,x));
+    cotton=mix(cotton,vec3(.062,.047,.033)+vec3(.39,.34,.28)*thread,zipper);
+    float top=.368-.41*(x-.206);
+    float ribbon=(1.-smoothstep(.004,.006+seamAA,abs(abs(y-top)-.011)))*sleeve*smoothstep(.23,.257,x)*(1.-smoothstep(.37,.39,x));
+    cotton=mix(cotton,piping*(.44+lightness),ribbon*.74);
+    float hem=(1.-smoothstep(.01,.02+seamAA,abs(y-.026)))*chest;
+    cotton*=1.-hem*(.14+.08*sin(x*660.));
+  }
   cotton=mix(cotton,piping*(.31+.65*lightness),min(1.,seam));
   bool smallPrint=cut==0.||cut==4.;
   vec2 uvMark=smallPrint?vec2((textile.x-.103)/.114,(y-.321)/.09):vec2(textile.x/.308,(y-.314)/.211);
@@ -304,6 +331,7 @@ export function dress(root, torso, limbs, d, i, lead, skin) {
       group.add(obj)
       obj.layers.enable(1)
       obj.receiveShadow = obj.castShadow = true
+      return obj
     }
     bind(model.clothes, garmentMaterial(model, d, fit))
     const shoeId = [3, 5, 5, 6, 3, 4, 1, 4, 3, 5][style]
@@ -319,10 +347,10 @@ export function dress(root, torso, limbs, d, i, lead, skin) {
       }),
     )
     if (style === 8) bind(models[3].jeans, garmentMaterial(models[3], d, fit))
-    bind(d.id === 16 && lead ? model.booth : lead ? model.grip : model.arms, skinMat)
+    const hands = bind(d.id === 16 && lead ? model.booth : lead ? model.grip : model.arms, skinMat)
     if (model.waist) bind(model.waist, skinMat)
     const rest = limbs.map((l) => model.joints.map((p) => V(l.s * p.x, p.y, p.z)))
-    return { group, rest }
+    return { group, rest, hands }
   }
   return (fit = 0, colors) => {
     if (!lead) fit = 0
@@ -344,7 +372,14 @@ export function dress(root, torso, limbs, d, i, lead, skin) {
       }
       outfit.colors = colors
     }
-    const { rest } = outfit
+    if (root.userData.fabricSwing)
+      for (const obj of outfit.group.children) {
+        obj.material.userData.sway?.value.copy(root.userData.fabricSwing)
+      }
+    const { rest, hands } = outfit
+    if (hands.morphTargetInfluences && root.userData.gesture) {
+      for (let j = 0; j < 3; j++) hands.morphTargetInfluences[j] = root.userData.gesture[j]
+    }
     torso.updateMatrix()
     bones[0].matrix.copy(torso.matrix)
     bones[0].matrixWorldNeedsUpdate = true

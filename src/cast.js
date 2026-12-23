@@ -120,6 +120,58 @@ function neckChain(p, metallic, y, sz, lead) {
       )
   }
 }
+// Woven wire windscreen. Use spherical UVs so the lattice follows the
+// capsule and fades smoothly to gunmetal outside of the close-up shots.
+function microphone(p, d) {
+  const mic = group(p, 0, -0.014, 0.044)
+  const alloy = d.id % 2 ? ice : gold
+  const handle = d === announcer ? gold : metal(0x353642)
+  const grip = metal(0x191925)
+  const accent = basic(d.accent)
+  cyl(mic, handle, 0, -0.021, 0, 0.021, 0.217, 0.017, 28).rotation.z = PI / 2
+  for (let k = 0; k < 7; k++)
+    cyl(mic, grip, -0.105 + k * 0.004, -0.021, 0, 0.0188, 0.0025, 0.019, 24).rotation.z = PI / 2
+  const grille = std(0x85818c, { roughness: 0.43, metalness: 0.61 })
+  grille.onBeforeCompile = (s) => {
+    s.vertexShader =
+      'varying vec2 meshPattern;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nmeshPattern=uv;')
+    s.fragmentShader =
+      'varying vec2 meshPattern;\n' +
+      s.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+     #include <color_fragment>
+     vec2 grid=meshPattern*vec2(52.,26.);
+     float area=max(fwidth(grid.x),fwidth(grid.y));
+     float screen=max(cos(6.283*(grid.x+grid.y)),cos(6.283*(grid.x-grid.y)));
+     float wire=smoothstep(.05,.59,screen);
+     diffuseColor.rgb*=mix(.083+1.55*wire,.38,smoothstep(.24,.95,area));
+   `,
+      )
+  }
+  const head = mesh(mic, new T.SphereGeometry(1, 36, 24), grille, 0.128, -0.021, 0)
+  head.rotation.z = PI / 2
+  head.scale.set(0.038, 0.043, 0.038)
+  head.userData.keep = true
+  for (let [x, width, radius, mat] of [
+    [-0.109, 0.005, 0.0182, alloy],
+    [-0.103, 0.003, 0.0189, accent],
+    [-0.076, 0.009, 0.0195, alloy],
+    [0.067, 0.004, 0.022, accent],
+    [0.075, 0.007, 0.022, alloy],
+    [0.087, 0.014, 0.023, grip],
+    [0.095, 0.005, 0.026, alloy],
+    [0.127, 0.004, 0.0387, alloy],
+  ])
+    cyl(mic, mat, x, -0.021, 0, radius, width, radius, 28).rotation.z = PI / 2
+  for (const side of [-1, 1]) {
+    box(mic, black, -0.059, -0.021, side * 0.018, 0.028, 0.013, 0.004)
+    box(mic, basic(0x67f7ef), -0.061, -0.021, side * 0.0205, 0.012, 0.004, 0.001)
+    for (let k = 0; k < 3; k++)
+      box(mic, accent, 0.047 + 0.004 * k, -0.021, side * 0.0207, 0.002, 0.014 - 0.002 * k, 0.001)
+  }
+}
 function hand(p, d, holding) {
   const skin = complexion(d)
   egg(p, skin, 0, 0, 0, 0.042, 0.048, 0.032)
@@ -163,33 +215,26 @@ function hand(p, d, holding) {
     0.014,
   )
   if (holding) {
-    const mic = group(p, 0, -0.014, 0.044)
-    cyl(
-      mic,
-      d === announcer ? gold : metal(0x2c2b35),
-      0,
-      -0.021,
-      0,
-      0.021,
-      0.217,
-      0.017,
-      28,
-    ).rotation.z = PI / 2
-    egg(mic, metal(0x474750), 0.127, -0.02, 0, 0.042, 0.038, 0.038)
-    for (let j = -6; j <= 6; j++)
-      torus(
-        mic,
-        j ? 0x131219 : ice,
-        0.127 + 0.005 * j,
-        -0.02,
-        0,
-        0.038 * Math.sqrt(1 - (j / 8) ** 2),
-        0.0014,
-        18,
-      ).rotation.y = PI / 2
-    for (let j of [0.076, 0.069, -0.092])
-      cyl(mic, j > 0 ? gold : black, j, -0.02, 0, 0.022, 0.008).rotation.z = PI / 2
-    egg(mic, basic(0x21ff55), -0.074, -0.019, 0.02, 0.004)
+    // The finger pads wrap around the shaft. Round the last phalanges and
+    // inset a nail into the thumb so it reads correctly in a tight shot.
+    for (let j = 0; j < 4; j++) {
+      const x = (j - 1.5) * 0.019
+      egg(p, skin, x, -0.031, 0.075, 0.0094, 0.0095, 0.0091)
+      egg(p, skin, x, -0.049, 0.027, 0.0104, 0.0114, 0.013)
+    }
+    egg(p, skin, -0.019, -0.034, 0.075, 0.0144, 0.013, 0.014)
+    egg(p, skin, -0.046, -0.012, 0.061, 0.015, 0.014, 0.015)
+    egg(
+      p,
+      skin.clone().lerp(new T.Color(0xbd8878), 0.32),
+      -0.023,
+      -0.029,
+      0.086,
+      0.0098,
+      0.0066,
+      0.003,
+    ).rotation.z = -0.52
+    microphone(p, d)
   }
 }
 // The MC has a gold broadcast mic, isolated monitor headphones and a branded cue card.

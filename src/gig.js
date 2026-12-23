@@ -1,4 +1,5 @@
 import { hall } from './hall.js'
+import { fountains, productionFX } from './pyrotechnics.js'
 import * as T from 'three'
 import {
   V,
@@ -93,7 +94,7 @@ function beam(parent, x, y, z, r, len, kind, s, rank) {
 }
 function audience(scene) {
   const random = rng(321),
-    people = [],
+    wearables = [],
     phones = []
   const base = group(scene)
   const skins = [0x96604b, 0x402b2b, 0x644645, 0xbf7c5b]
@@ -148,6 +149,16 @@ function audience(scene) {
         rod(arm, c, elbow, hand, 0.053, 0.037)
         egg(arm, c, ...hand, 0.045, 0.067, 0.029)
         const [u, v, w] = hand
+        const wrist = V(...hand).lerp(V(...elbow), 0.16)
+        const band = cyl(arm, 0x21212b, wrist.x, wrist.y, wrist.z, 0.046, 0.052, 0.046, 10)
+        band.quaternion.setFromUnitVectors(
+          V(0, 1, 0),
+          V(...hand)
+            .sub(V(...elbow))
+            .normalize(),
+        )
+        band.updateWorldMatrix(true, false)
+        wearables.push({ row: n, rest: band.matrixWorld.clone(), offset: random() })
         if (random() < 0.38) {
           box(arm, 0x080710, u, v + 0.065, w, 0.091, 0.182, 0.027)
           box(arm, basic(0xd9f7ff), u - 0.018, v + 0.113, w - 0.016, 0.018, 0.019, 0.006)
@@ -182,7 +193,19 @@ function audience(scene) {
       }
     })
   }
-  return (t, level) => {
+  // Batch the light-up wristbands into a single draw while keeping each
+  // emitter in the same moving shoulder space as its wearer.
+  const led = new T.InstancedMesh(
+    new T.CylinderGeometry(0.047, 0.047, 0.029, 10),
+    basic(0xffffff),
+    wearables.length,
+  )
+  led.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  led.frustumCulled = false
+  const transform = new T.Matrix4(),
+    tint = new T.Color()
+  scene.add(led)
+  return (t, level, color, alternate, enabled) => {
     for (let i = 0; i < blocks.length; i++) {
       let f = PI * (t * (1 + 0.015 * i) + i * 0.23)
       const y = 0.047 * sin(f) + 0.049 * level
@@ -190,51 +213,32 @@ function audience(scene) {
       arms[i].position.y = y + 0.057 * sin(f * 1.78) + level * 0.11
       arms[i].position.x = 0.036 * sin(f * 0.513)
     }
+    led.visible = enabled
+    if (enabled) {
+      for (let i = 0; i < wearables.length; i++) {
+        const { row, rest, offset } = wearables[i]
+        const wave = sin(rest.elements[12] * 0.91 - t * PI * 0.53 + 0.35 * offset)
+        transform.makeTranslation(arms[row].position).multiply(rest)
+        led.setMatrixAt(i, transform)
+        tint.copy(color).lerp(alternate, offset).addScalar(0.089)
+        tint.multiplyScalar(0.14 + (1.34 + 1.59 * level) * Math.pow(0.5 + 0.5 * wave, 4))
+        led.setColorAt(i, tint)
+      }
+      led.instanceMatrix.needsUpdate = true
+      led.instanceColor.needsUpdate = true
+    }
     for (let i = 0; i < phones.length; i++) phones[i].material.opacity = 0.43 + 0.38 * sin(t * 7 + i * 3)
   }
 }
 function jets(scene) {
-  const rand = rng(837),
-    n = 1750,
-    positions = new Float32Array(n * 3),
-    seeds = Array.from({ length: n }, () => [rand(), rand(), rand(), rand()])
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.BufferAttribute(positions, 3))
-  const points = new T.Points(
-    geo,
-    new T.PointsMaterial({
-      color: 0xffb348,
-      size: 0.032,
-      blending: T.AdditiveBlending,
-      transparent: true,
-      depthWrite: false,
-    }),
-  )
-  scene.add(points)
-  points.frustumCulled = false
+  const sparks = fountains(scene)
   const hot = [-1, 1].map((s) => glow(scene, 3.27 * s, 0.49, 3.84, 1.67, 0xff8519))
-  return (t) => {
-    points.visible = t < 2.4
-    hot.forEach((a) => {
-      a.visible = points.visible
-      a.material.opacity = sat((1.6 - t) * 3)
-    })
-    if (!points.visible) return
-    for (let i = 0; i < n; i++) {
-      let [a, b, c, d] = seeds[i],
-        local = t - a * 1.39
-      let j = i * 3
-      if (local < 0 || local > 1) {
-        positions[j] = 0
-        positions[j + 1] = -9
-        positions[j + 2] = 0
-        continue
-      }
-      positions[j] = (i % 2 ? -1 : 1) * 3.27 + (b - 0.5) * local * 1.256
-      positions[j + 1] = local < 0 ? -6 : 0.31 + (3.4 + c * 5.59) * local - 9.8 * local * local
-      positions[j + 2] = 3.84 + (d - 0.5) * 0.61 * local
+  return (t, quality) => {
+    sparks(t, quality)
+    for (const a of hot) {
+      a.visible = t >= 0 && t < 1.68
+      a.material.opacity = sat((1.58 - t) * 3)
     }
-    geo.attributes.position.needsUpdate = true
   }
 }
 function lightFans(scene) {
@@ -287,7 +291,9 @@ export function gig(scene) {
     fans = lightFans(scene),
     auditorium = hall(scene),
     crowd = audience(scene),
-    fire = jets(scene)
+    fire = jets(scene),
+    pyros = productionFX(scene),
+    warm = new T.Color(0xff8e31)
   const cloud = randomCloud()
   for (let s of [-1, 1]) {
     for (let j = 0; j < 4; j++) {
@@ -430,11 +436,16 @@ export function gig(scene) {
   )
   scene.add(dust)
   const cycleColor = new T.Color()
-  return (t, pulse, look, level, burst, smoke, actors, lasers, beat) => {
+  return (t, pulse, look, level, burst, smoke, actors, lasers, beat, production) => {
     const [base, b] = colors[look]
     const turn = 0.5 - 0.5 * cos((t * TAU) / 48)
     const a = look === 5 ? cycleColor.copy(base).lerp(colors[4][0], turn * turn * 0.92) : base
-    rim.color.copy(a)
+    const heat = pyros(production.fire, production.ice, b, smoke, production.quality)
+    rim.color.copy(a).lerp(warm, 0.58 * heat)
+    rim.intensity = 7.4 + heat * 4.5
+    hemi.intensity = 0.68 + 0.17 * heat
+    key.intensity = 2.64 + 0.17 * pulse
+    follow.intensity = 7.9 + heat * 1.62
     back.color.copy(b).lerp(new T.Color(0x86baff), 0.88)
     const battle = actors.length === 9
     follow.position.x = battle ? (actors[8].position.z > 2 ? 0 : actors[0].position.x) : 1.11
@@ -494,9 +505,9 @@ export function gig(scene) {
     dust.position.y = 0.28 * sin(t * 0.32)
     dust.position.x = 0.33 * cos(t * 0.271)
     fans(t, pulse, a, lasers)
-    crowd(t, level)
+    crowd(t, level, a, b, production.marquees)
     auditorium(t, pulse, a)
-    fire(burst)
+    fire(burst, production.quality)
     return a
   }
 }

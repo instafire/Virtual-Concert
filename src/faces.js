@@ -293,19 +293,52 @@ function eyes(g, d, face) {
     face.morphTargetInfluences[1] = blink
     face.morphTargetInfluences[2] = 0.26 + 0.37 * (0.5 + 0.5 * sin(t * 1.618 + d.id))
     teeth.visible = cavity.visible = jaw > 0.089
+    // Brief fixations and a quick saccade as the gaze shifts between crowd sections.
+    const tick = offset * 0.81
+    const stop = Math.floor(tick)
+    const turn = smooth((tick - stop) * 13)
+    const target = (1 - turn) * sin(stop * 7.719) + turn * sin((stop + 1) * 7.719)
     for (let eye of sockets) {
-      eye.rotation.y = focus + 0.056 * sin(offset * 1.2) + 0.028 * sin(offset * 3.9)
+      eye.rotation.y = focus + 0.085 * target + 0.026 * sin(offset * 1.2)
       eye.rotation.x = 0.034 * sin(offset * 0.81)
       eye.scale.y = 0.956 - 0.805 * blink
     }
   }
 }
-function curls(g, d) {
+// Scalp vertices stay pinned. Bobs, braids and ponytails travel further
+// toward the ends. Curl geometry has a per-strand root-to-tip attribute.
+function secondaryHair(mat, swing, locks = false) {
+  const prior = mat.onBeforeCompile
+  const key = mat.customProgramCacheKey()
+  mat.customProgramCacheKey = () => key + '-hair-' + locks
+  mat.onBeforeCompile = (s, renderer) => {
+    prior.call(mat, s, renderer)
+    s.uniforms.swing = { value: swing }
+    const amount = locks
+      ? 'curlTip*curlTip*.27'
+      : 'smoothstep(.012,.29,.053-position.y)+.21*smoothstep(.16,.31,-position.z)'
+    s.vertexShader =
+      'uniform vec3 swing;' +
+      (locks ? 'attribute float curlTip;' : '') +
+      '\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+      #include <begin_vertex>
+      float loose=${amount};
+      float edge=sin(position.x*39.+position.z*32.);
+      transformed+=vec3(swing.x*(1.+.16*edge),swing.y*.54+abs(swing.x)*.26,swing.z*.73-.22*abs(swing.x))*loose;
+    `,
+      )
+  }
+}
+function curls(g, d, swing) {
   const small = d.id === 0,
     crop = d.id === 13
   const rand = rng(d.id * 3429 + 42)
   const base = new T.Color(d.tint)
-  const locks = [],
+  const tips = [],
+    locks = [],
     colors = [],
     ids = []
   const ball = (u, v) => {
@@ -349,6 +382,7 @@ function curls(g, d) {
           .addScaledVector(b, cos(theta) * width)
           .addScaledVector(normal, sin(theta) * width)
         locks.push(...v.toArray())
+        tips.push(metallic ? 0.75 + 0.09 * i : i / (n - 1))
         const f = 0.68 + rand() * 0.56
         colors.push(color.r * f, color.g * f, color.b * f)
         if (!i) continue
@@ -406,7 +440,10 @@ function curls(g, d) {
   geom.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   geom.setIndex(ids)
   geom.computeVertexNormals()
-  mesh(g, geom, std(0xffffff, { vertexColors: true, roughness: 0.89, side: T.DoubleSide }))
+  geom.setAttribute('curlTip', new T.Float32BufferAttribute(tips, 1))
+  const hairMat = std(0xffffff, { vertexColors: true, roughness: 0.81, side: T.DoubleSide })
+  secondaryHair(hairMat, swing, true)
+  mesh(g, geom, hairMat)
   egg(
     g,
     d.tint,
@@ -429,13 +466,74 @@ function curls(g, d) {
   baseGeo.computeVertexNormals()
   mesh(g, baseGeo, std(d.tint, { roughness: 0.94, side: T.DoubleSide }))
 }
-function hairstyle(g, d) {
+function highPony(g, d, swing) {
+  const rand = rng(712 + d.id)
+  const tails = group(g)
+  // Gather the hair into a high knot with a cascade of separate locks.
+  // Bake the highlights together, then apply the same spring as the scalp.
+  for (let i = 0; i < 92; i++) {
+    const angle = TAU * (i / 92),
+      rise = 0.024 * rand(),
+      drift = 0.045 * rand()
+    const side = cos(angle),
+      depth = sin(angle)
+    const tint = new T.Color(d.tint).multiplyScalar(0.23 + 0.61 * rand())
+    const q = rand()
+    tube(
+      tails,
+      tint,
+      [
+        [side * 0.068, 0.093, -0.119 + depth * 0.064],
+        [side * 0.033, 0.145, -0.147 + depth * 0.032],
+        [side * 0.053, 0.17 + rise, -0.193 + depth * 0.047],
+        [side * 0.072 + 0.029, 0.127 + rise, -0.243 + depth * 0.036],
+        [side * 0.074 + 0.081, 0.029, -0.252 + depth * 0.053],
+        [side * 0.039 + 0.126, -0.077 - drift, -0.219 + depth * 0.06],
+        [side * 0.034 + 0.118 + q * 0.036, -0.16 - drift * 1.4, -0.16 + depth * 0.037],
+        [side * 0.018 + 0.138 + q * 0.036, -0.195 - drift * 1.67, -0.154 + depth * 0.023],
+      ],
+      0.0032 + 0.0033 * q,
+      28,
+      5,
+    )
+  }
+  bake(tails)
+  tails.traverse((o) => {
+    if (!o.isMesh) return
+    o.material = o.material.clone()
+    secondaryHair(o.material, swing)
+  })
+  for (let i = 0; i < 3; i++)
+    torus(g, i === 1 ? gold : chrome, 0, 0.142 + i * 0.006, -0.145, 0.039, 0.003, 36).rotation.x =
+      PI * 0.52
+  // Fine swept ridges stay fixed to the crown.
+  for (let j = -30; j <= 30; j++) {
+    const f = j / 30
+    const lift = 1 - f * f
+    const shade = new T.Color(d.tint).multiplyScalar(0.16 + rand() * 0.63)
+    tube(
+      g,
+      shade,
+      [
+        [f * 0.077, 0.038 + 0.031 * lift, 0.006 + 0.009 * lift - 0.039 * f * f],
+        [f * 0.085, 0.052 + 0.061 * lift, -0.011 - 0.023 * f * f],
+        [f * 0.078, 0.09 + 0.05 * lift, -0.051],
+        [f * 0.06, 0.113 + 0.033 * lift, -0.099],
+        [f * 0.029, 0.143, -0.146],
+      ],
+      0.0014 + 0.0018 * rand(),
+      16,
+      4,
+    )
+  }
+}
+function hairstyle(g, d, swing) {
   if (d.id === 0 || d.id === 5) {
-    curls(g, d)
+    curls(g, d, swing)
     return
   }
 
-  if (d.id === 13) curls(g, d)
+  if (d.id === 13) curls(g, d, swing)
   const item = hair[d.hair]
   const factor = {
     afro01: 26,
@@ -470,6 +568,7 @@ function hairstyle(g, d) {
   `,
       )
   }
+  secondaryHair(mat, swing)
   const cut = mesh(g, item.g, mat)
   let volume = d.volume || 1
   cut.scale.set(1.038 * volume, 1.029 * volume, 1.046)
@@ -479,6 +578,7 @@ function hairstyle(g, d) {
     cut.scale.z = 1.094
     cut.position.z = 0.012
     cut.position.y = d.id === 14 ? 0.002 : -0.004
+    if (d.id === 1) highPony(g, d, swing)
     if (d.id === 14) {
       cut.scale.y = 1.099
       cut.position.z = 0.016
@@ -603,6 +703,21 @@ function shades(g, d) {
     opacity: 0.81,
     clearcoat: 0.73,
   })
+  // The lenses pick up long strips and dots from the lighting grid.
+  lens.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+      vec3 ray=reflect(-normalize(vViewPosition),normal);
+      vec2 rig=vec2(ray.x+.23*ray.y,ray.y-.25*ray.x);
+      float strip=pow(.5+.5*cos(39.*rig.y+1.8*sin(8.*rig.x)),10.);
+      float lamp=pow(.5+.5*cos(69.*rig.x),8.);
+      outgoingLight+=vec3(.26,.39,.54)*strip*(.22+.65*lamp)*smoothstep(.023,.59,rig.y+.15);
+      outgoingLight+=vec3(.41,.23,.084)*(.07+.24*lamp)*smoothstep(.53,.84,abs(rig.x));
+      #include <opaque_fragment>
+    `,
+    )
+  }
   for (let s of [-1, 1]) {
     const q = group(g, 0.036 * s, -0.001, 0.036)
     q.rotation.y = 0.271 * s
@@ -634,7 +749,8 @@ export function head(p, d) {
   const face = mesh(g, features(d), skinMaterial(d))
   face.updateMorphTargets()
   eyes(g, d, face)
-  hairstyle(g, d)
+  face.userData.hairSwing = V()
+  hairstyle(g, d, face.userData.hairSwing)
   if (d.cap || d.beanie) headwear(g, d)
   const lenses = group(g)
   shades(lenses, { ...d, shade: d.shade || 1 + (d.id % 2) })

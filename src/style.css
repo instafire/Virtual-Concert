@@ -2901,6 +2901,63 @@ body:has(#drawer.lineup:not([hidden])) .quick {
   width: 64px;
   text-align: right;
 }
+.tools .fxdesk {
+  color: #ffba45;
+}
+.cueGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.cueGrid button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 14px;
+  justify-items: start;
+  padding: 14px;
+  border: 1px solid #ffffff22;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #36303e69, #211d2c80);
+}
+.cueGrid svg {
+  width: 25px;
+  height: 25px;
+  color: #ffb046;
+}
+.cueGrid button:nth-child(even) svg {
+  color: #7aebfb;
+}
+.cueGrid button:hover {
+  background-color: #453c58;
+}
+.cueGrid button:active {
+  transform: scale(0.97);
+}
+.cueGrid b {
+  grid-area: 2/1/3/3;
+}
+.cueGrid kbd {
+  grid-area: 1/2;
+  color: #fff9;
+}
+@media (max-width: 1110px) {
+  #liveTool span {
+    display: none;
+  }
+  #liveTool {
+    width: 36px;
+    padding-inline: 0;
+  }
+}
+@media (max-width: 410px) {
+  .tools button,
+  #liveTool {
+    width: 27px;
+  }
+  header .wordmark {
+    font-size: 20px;
+  }
+}
 /* Mic Relay */
 #relayStage {
   position: fixed;

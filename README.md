@@ -1,10 +1,10 @@
 # Virtual Concert
 
-Direct a live 3D show or host a rap battle in **Cypher Studio 10**. In [Mic Relay](#run-a-mic-relay) the audience chooses who gets the next verse. Choose from 16 artists, choreograph six dancers with 180 moves, and control the cameras, lighting and video wall. Open the [TikTok LIVE guide](#broadcast-with-tiktok-live-studio) to set up a portrait show and chat voting.
+Direct a live 3D show or host a rap battle in **Cypher Studio 11**. Press **I** to [cue the stage effects](#direct-the-stage-effects). In [Mic Relay](#run-a-mic-relay) the audience chooses who gets the next verse. Choose from 16 artists, choreograph six dancers with 180 moves, and control the cameras, lighting and video wall. Open the [TikTok LIVE guide](#broadcast-with-tiktok-live-studio) to set up a portrait show and chat voting.
 
-[Download for Windows](https://github.com/instafire/Virtual-Concert/releases/download/v10.0.0/Cypher-Studio-10.exe) · [Download the offline HTML game](https://github.com/instafire/Virtual-Concert/releases/download/v10.0.0/Cypher-Studio-10.html) · [Watch the Mic Relay rehearsal](https://github.com/instafire/Virtual-Concert/releases/download/v10.0.0/Cypher-Studio-10-Relay.mp4) · [All release files](https://github.com/instafire/Virtual-Concert/releases/tag/v10.0.0)
+[Download for Windows](https://github.com/instafire/Virtual-Concert/releases/download/v11.0.0/Cypher-Studio-11.exe) · [Download the offline HTML game](https://github.com/instafire/Virtual-Concert/releases/download/v11.0.0/Cypher-Studio-11.html) · [Watch the stage demo](https://github.com/instafire/Virtual-Concert/releases/download/v11.0.0/Cypher-Studio-11-Stage.mp4) · [All release files](https://github.com/instafire/Virtual-Concert/releases/tag/v11.0.0)
 
-![Six dancers perform on the illuminated Virtual Concert stage with the artist at center stage](docs/stage.jpg)
+![Kairo and the crew on the animated stage with four flame jets](docs/showtime.jpg)
 
 Use a desktop browser with WebGL 2 and hardware acceleration. The game was tested in Chrome for Windows.
 
@@ -24,9 +24,34 @@ Press **Ctrl+C** to stop the server. Run `npm test` after building for the chore
 
 ## Launch
 
-- **Windows** • Double-click **Cypher-Studio-10.exe**. This unsigned portable app hosts the embedded game only at the loopback address on your PC and opens the default browser. It normally uses port 48672 and selects a free port if needed. It installs nothing. After the game stops sending heartbeats, the host closes in about two and a half minutes. Reopen the launcher if you need to refresh a long-suspended tab.
-- **Offline** • Open **Cypher-Studio-10.html** directly in Chrome or Edge for the built-in tracks, battles, Mic Relay, local files and recording. The HTML and Windows versions contain the same game. The HTML file needs a local HTTP origin for YouTube.
+- **Windows** • Double-click **Cypher-Studio-11.exe**. This unsigned portable app hosts the embedded game only at the loopback address on your PC and opens the default browser. It normally uses port 48672 and selects a free port if needed. It installs nothing. After the game stops sending heartbeats, the host closes in about two and a half minutes. Reopen the launcher if you need to refresh a long-suspended tab.
+- **Offline** • Open **Cypher-Studio-11.html** directly in Chrome or Edge for the built-in tracks, battles, Mic Relay, local files and recording. The HTML and Windows versions contain the same game. The HTML file needs a local HTTP origin for YouTube.
 - **Source build** • The build produces **Cypher.html**. On Windows, `build-windows.ps1` builds the portable launcher with the .NET Framework compiler. The repository includes all runtime assets. No art, voice or external 3D tools are required to build the game.
+
+## Direct the stage effects
+
+Press **I** or click the flame in the top bar to open **Stage effects**. You can keep the panel open during Showcase, Battle and Mic Relay. It stays off the recorded canvas and out of the audience window.
+
+![The stage effects panel with manual cues, floor selection and automatic timing](docs/effects.jpg)
+
+- **Y** fires four flame jets in two pairs. Look for the reflection below each plume and the warm light on the performers.
+- **N** releases CO₂ plumes. Adjust **Stage haze and CO₂** to change their density. At zero the plumes and residual smoke disappear.
+- **J** triggers sparks in Showcase and Mic Relay. During an active battle, J belongs to the violet player. Click **Sparks** in the panel to trigger them then.
+- **K** launches confetti. **Clear bursts** stops the current cues. Set **Automatic cues** to **Manual only** to run the whole show by hand.
+
+The default alternates fire and CO₂ on 16-beat boundaries during playback. Choose **CO₂ every 16 beats** for an automatic sequence without flames. Automatic cues wait at least 3.5 seconds after the previous jets. A manual fire cue replaces CO₂ and vice versa. The short effects finish in real time, even during a pause.
+
+### Floor lighting and camera movement
+
+**Pulse tiles** follows the bass. **Orbit** sends rings of light across the stage. **Runway** moves light in diagonal lanes. **Classic mirror** keeps the original reflective surface. The **Animated stage lights and meters** switch controls the DJ meters, riser and truss lights, woofer rings and illuminated wristbands. Choose **Crane** to see the whole floor or **From backstage** to see the audience.
+
+![Orbit lighting on the reflective deck viewed from above](docs/orbit.jpg)
+
+Choose **One take** in the camera list for a continuous 32-beat loop. The shot glides in from the crowd, moves past the lead and arcs back over the floor. Battle uses a wider path so both artists remain in view. Drag or scroll to take control. For the vertical output, choose **Host camera** in the LIVE panel to follow the same shot.
+
+Each lead draws from eight gestures, including a mic offer, an overhead pump and a sweep across the crowd. The animation blends with the choreography and changes with the artist. Fingers curl on the free hand and relax for floor support. Hair, clothing and accessories react to movement. You can see the details in **Close-up**.
+
+![Close-up of Kairo, the stage microphone and the crew](docs/details.jpg)
 
 ## Run a Mic Relay
 
@@ -190,7 +215,7 @@ For a custom song, tap **Tap tempo** on several consecutive beats or set the BPM
 
 ## Host camera
 
-Open **Host camera** or press **G** in Showcase, Battle or Mic Relay. Start from Front row, Close-up, Stage left, Stage right, Crane, Director, From backstage, Pit cam, Crew left, Crew right, Dance floor or Crew director. In Showcase, Crew director follows the trios and soloists on four-count cuts. Director cycles through shots every eight beats. In Battle, Director uses verse changes for close shots, reverse angles and two-person views. Press **G** and choose **Director** in the camera list. Move the camera to take over a shot. Lower Camera speed for precision work. The controls work while the performance continues.
+Open **Host camera** or press **G** in Showcase, Battle or Mic Relay. Start from Front row, Close-up, Stage left, Stage right, Crane, Director, From backstage, Pit cam, Crew left, Crew right, Dance floor, Crew director or One take. In Showcase, Crew director follows the trios and soloists on four-count cuts. Director cycles through shots every eight beats. In Battle, Director uses verse changes for close shots, reverse angles and two-person views. Press **G** and choose **Director** in the camera list. Move the camera to take over a shot. Lower Camera speed for precision work. The controls work while the performance continues.
 
 | Control | Action |
 | --- | --- |
@@ -282,7 +307,10 @@ Mouth shapes follow jaw, rounding and width estimates from the original vocals a
 | K | Trigger confetti |
 | O | Show controls |
 | R | Record or stop and save a showcase |
-| J | Violet beat during a match, spark jets in Showcase |
+| I | Stage effects |
+| Y | Flame jets |
+| N | CO₂ jets |
+| J | Violet beat during a match, spark jets in Showcase and Mic Relay |
 | H | Hide or restore the interface |
 | M | Mute or unmute |
 | F | Amber beat during a match, full screen in Showcase |
@@ -300,6 +328,8 @@ The game build uses the finished audio and mouth curves from **assets**. Python 
 **host_audio.py** contains the MC script and the additional performers' lyrics. It creates the host audio, timestamps, mouth curves and 12 additional battle verses. Run `python host_audio.py MODEL_FOLDER` with the separately obtained Kokoro v1.0 ONNX files **model_quantized.onnx**, **tokenizer.json**, **am_fenrir.bin**, **af_bella.bin**, **am_echo.bin** and **af_heart.bin** in that folder. The script also uses ONNX Runtime, espeakng-loader and phonemizer. It caches dry takes in **takes**. For edits, remove the relevant cached take before regenerating. Then rebuild the HTML.
 
 ## Tests
+
+Run `npm run test:graphics` to check the camera path, hand geometry, gestures and secondary animation, then exercise the controls and record two live renders in Chrome. Set `SNAPS=1` to save the two recordings and screenshots.
 
 Run `npm run test:relay` after building to test the set schedule, all roster sizes, repeating shows, dancer solos, audience voting and host overrides. Chrome also records a four-artist performance and checks saved settings and switching modes. Set `SNAPS=1` to keep the recording and screenshots.
 
@@ -328,6 +358,11 @@ The optional `npm run test:youtube` check needs the local server and internet ac
 | src/live.js | LIVE panel, output window, audio meter and capture lifecycle |
 | src/program.js | Portrait camera, split layout and audience graphics |
 | src/audience.js | Optional TikFinity connection, voting and rate-limited effects |
+| src/dolly.js | One take camera path and performer tracking |
+| src/pyrotechnics.js | Volumetric flames, fog, sparks and floor glows |
+| src/stage-lighting.js | LED meters, speaker accents, risers and trusses |
+| src/hands.js | Finger landmarks and hand poses for the ten rigs |
+| src/performance.js | Vocalist gestures and damped secondary movement |
 | src/engine.js | Camera movement, reflection, shadows, bloom, quality and second-camera feed |
 | src/lens.js | Free camera navigation, pointer picking, zoom and saved shots |
 | src/wardrobe.js | Skinned apparel, body geometry, materials and bone retargeting |

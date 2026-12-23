@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { stageLighting } from './stage-lighting.js'
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
 import {
   V,
@@ -273,11 +274,13 @@ function floor(scene) {
         secondary: { value: new T.Color() },
         phase: { value: 0 },
         pulse: { value: 0 },
+        deckMode: { value: 1 },
+        drive: { value: 0.4 },
       },
       vertexShader: shader.vertexShader
         .replace('void main()', 'varying vec2 pos; void main()')
         .replace('vUv =', 'pos=position.xy;vUv ='),
-      fragmentShader: `uniform vec3 accent,secondary;uniform float phase,pulse;varying vec2 pos;varying vec4 vUv;uniform sampler2D tDiffuse;
+      fragmentShader: `uniform vec3 accent,secondary;uniform float phase,pulse,deckMode,drive;varying vec2 pos;varying vec4 vUv;uniform sampler2D tDiffuse;
  float noise(vec2 p){return fract(sin(dot(p,vec2(57.481,13.923)))*34531.54);}
  void main(){
   vec2 uv=vUv.xy/vUv.w;
@@ -321,6 +324,53 @@ function floor(scene) {
   float joint=abs(fract(theta*54.)-.5);
   float chase=pow(.5+.5*cos(theta*37.7-phase*1.57),5.);
   c+=mask*secondary*(.13+.41*pulse+.45*chase)*((1.-smoothstep(.011,.011+dist,fan))*smoothstep(.035,.14,joint)+.14*exp(-fan*11.));
+// Recessed LED modules sit below the glossy top coat. Their patterns
+  // are evaluated in metres, so they stay in register as the camera moves.
+  if(deckMode>0.5){
+    vec2 tile=vec2(abs(pos.x),pos.y);
+    vec2 p=tile*4.;
+    vec2 loc=abs(fract(p)-.5);
+    vec2 grad=max(fwidth(p),vec2(.004));
+    vec2 center=floor(p)+.5;
+    float d=length(center*.25+vec2(0.,3.25));
+    float t=phase*1.570796;
+    float speed=1.-smoothstep(.3,1.15,max(grad.x,grad.y));
+    float zone=smoothstep(1.25,1.52,r)*(1.-smoothstep(5.86,6.9,abs(pos.x)));
+    float frame=max(loc.x,loc.y);
+    float boxAA=max(grad.x,grad.y)*.49;
+    float plate=1.-smoothstep(.396-boxAA,.465+boxAA,frame);
+    float border=1.-smoothstep(.014,.036+boxAA,abs(frame-.407));
+    float rise=.5+.5*cos(d*3.56-t);
+    float crest=pow(rise,6.);
+    float spark=.5+.5*cos(center.x*.82+center.y*.6+t);
+    vec3 cool=mix(accent,secondary,.5+.5*cos(d*1.42-t*.5));
+    float led=0.;
+    if(deckMode<1.5){
+       led=plate*(.008+.048*rise+.157*crest*pow(spark,3.));
+       led+=border*(.024+.18*crest)*speed;
+       led+=(1.-smoothstep(.038,.10+boxAA,length(loc)))*speed*(.12+.32*rise);
+    }else if(deckMode<2.5){
+       float ring=abs(fract(fanR*.946-t*.134)-.5);
+       float beam=pow(.5+.5*cos(18.85*theta+t*1.3),4.);
+       float notch=smoothstep(.05,.27,abs(fract(theta*86.)-.5));
+       led=(1.-smoothstep(.008,.03+dist,ring))*(.12+.8*beam)*notch+exp(-ring*14.)*.22;
+       led+=.04*plate*beam;
+    }else{
+       float strip=tile.x+.37*tile.y;
+       float rail=abs(fract(strip)-.5);
+       float stream=pow(.5+.5*cos(pos.y*3.6+t*2.-floor(strip)*.51),3.);
+       led=.65*(1.-smoothstep(.013,.029+fwidth(strip),rail))*(.22+stream);
+       led+=exp(-rail*9.)*(.06+.34*stream);
+       led+=plate*.038*stream;
+    }
+    c+=zone*(cool+vec3(.026,.016,.014))*led*(.9+drive*.9+pulse*.28)*(.68+.39*grain);
+    // Sweeping chase on the main artist's light ring.
+    float band=abs(r-1.073);
+    float chase2=pow(.5+.5*sin(theta*18.85+t),6.);
+    c+=mix(accent,secondary,chase2)*(.15+1.25*chase2)*(1.-smoothstep(.022,.031+aa,band))*tick;
+    c+=vec3(.89,.72,.45)*pow(chase2,4.)*(1.-smoothstep(.004,.019+aa,abs(r-1.34)));
+    c+=.04*secondary*pulse*exp(-abs(r-.63)*7.);
+  }
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
  }`,
@@ -334,6 +384,7 @@ function floor(scene) {
 export function stage(scene) {
   const p = group(scene)
   const mirror = floor(scene)
+  const lights = stageLighting(scene)
   box(p, 0x10111b, 0, -0.68, -0.46, 18, 1.29, 10.21)
   box(p, black, 0, 3.19, -4.55, 11.48, 5.02, 0.26)
   box(p, 0x090911, 0, 4.3, -6.3, 29, 12, 0.2)
@@ -441,12 +492,15 @@ export function stage(scene) {
   }
   bake(p)
   const dynamic = p.children.find((o) => o.isMesh && o.material.name === 'accent')
-  return function (color, t, pulse, secondary) {
+  return function (color, t, pulse, secondary, production) {
+    lights(color, t, pulse, secondary, production)
     const u = mirror.material.uniforms
     u.accent.value.copy(color)
     u.secondary.value.copy(secondary)
     u.pulse.value = pulse
     u.phase.value = t
+    u.deckMode.value = production.deck
+    u.drive.value = production.drive
     if (dynamic) dynamic.material.color.copy(color).multiplyScalar(1.22 + pulse * 1.27)
   }
 }

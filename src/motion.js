@@ -1,3 +1,4 @@
+import { delivery, articulate, followThrough } from './performance.js'
 import { positions } from './director.js'
 import { sampleDancer } from './score.js'
 export { dances, formations } from './steps.js'
@@ -65,6 +66,8 @@ function pose(o, t, plan, vocal, preview, energy, form, dt, view = {}) {
   const enter = o.side !== side
   o.side = side
   const match = lead ? (preview || side ? 0 : plan.mix) : 1
+  const phrase = lead ? delivery(t, i, vocal) : null
+  const response = lead && !preview && !still ? (1 - match) * o.mic : 0
   const travel = 1 - match
   let [tx, tz] = lead
     ? [travel * 0.34 * sin((t * PI) / 8), 2.78 + travel * 0.14 * cos((t * PI) / 4)]
@@ -126,6 +129,9 @@ function pose(o, t, plan, vocal, preview, energy, form, dt, view = {}) {
     }
   }
   if (lead) {
+    P.twist += phrase.twist * response
+    P.lean += phrase.lean * response
+    P.tilt += phrase.tilt * response
     for (const k of ['hip', 'twist', 'tilt', 'lean', 'bend']) P[k] += (routine[k] - P[k]) * match
   }
   // Each artist keeps their own side during the exchange. Relax the listener's shoulders.
@@ -265,12 +271,18 @@ function pose(o, t, plan, vocal, preview, energy, form, dt, view = {}) {
       e.rotation.z = still ? 0 : 0.17 * sin(beat * PI - 0.82)
     }
   }
+  if (lead && response) {
+    neck.rotation.y += phrase.look * response
+    neck.rotation.z += 0.065 * response * phrase.cue * sin(t * PI)
+  }
+  articulate(o, beat, dt, phrase, response, still, max(left.support || 0, P.support || 0))
+  followThrough(o, dt, still, true)
   o.face.userData.animate(
     beat,
     still || !singing ? 0 : lead ? vocal : 0.08 + 0.08 * sin(beat * TAU),
     view.clock ?? t,
     lead && !still ? (singing ? view.speech : [0, 0, 0]) : null,
-    -side * (won ? 0 : 0.14),
+    -side * (won ? 0 : 0.14) + (lead ? phrase.look * response * 0.39 : 0),
   )
   for (let L of limbs) {
     const { s, thigh, shin, foot, upper, lower, palm } = L
@@ -304,6 +316,12 @@ function pose(o, t, plan, vocal, preview, energy, form, dt, view = {}) {
       const y = dir.clone().cross(z).normalize().negate()
       palm.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(dir, y, z))
       goal = point.addScaledVector(dir, -0.163).add(V(0, 0.02, -0.044).applyQuaternion(palm.quaternion))
+      if (response && phrase.offer) {
+        const give = phrase.offer * response
+        const crowd = new T.Quaternion().setFromEuler(new T.Euler(-0.1, -1.21, 0.16))
+        palm.quaternion.slerp(crowd, give)
+        goal.lerp(V(-0.29, 1.48, 0.62), give)
+      }
       if (side) {
         const idle = new T.Quaternion().setFromEuler(new T.Euler(0.08, -0.42, -0.85))
         palm.quaternion.slerp(idle, 1 - o.mic)
@@ -333,6 +351,7 @@ function pose(o, t, plan, vocal, preview, energy, form, dt, view = {}) {
         // Keep the free hand out of the mic on cross-body gestures.
         target.x = max(0.025, target.x)
         goal.lerp(target, match)
+        goal.lerp(phrase.hand, phrase.cue * response)
         if (side) {
           const response = preview ? 0 : Math.max(0, -cos(t * PI * 0.5)) ** 2
           // Answer each verse with a different gesture from the listening artist.

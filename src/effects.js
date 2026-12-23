@@ -15,6 +15,12 @@ export function effects(scene) {
   foil.instanceMatrix.setUsage(T.DynamicDrawUsage)
   foil.frustumCulled = false
   scene.add(foil)
+  // Compile the instanced, vertex-colored foil pass behind the loading screen.
+  // A single offstage sample avoids a shader stall on the first visible cue.
+  let warmup = true
+  foil.count = 1
+  foil.setMatrixAt(0, new T.Matrix4().makeTranslation(0, -25, 0))
+  foil.setColorAt(0, new T.Color(0xffc751))
   const pieces = Array.from({ length: count }, (_, i) => ({
     s: i % 2 ? 1 : -1,
     age: random() * 0.56,
@@ -53,7 +59,12 @@ export function effects(scene) {
       }
     })
     foil.visible = time < 8 && time >= 0
-    if (!foil.visible) return
+    if (!foil.visible) {
+      foil.visible = warmup
+      warmup = false
+      return
+    }
+    warmup = false
     let total = 0
     for (let i = 0; i < count; i++) {
       const p = pieces[i],
