@@ -2,6 +2,7 @@ import { artists, dancers, announcer } from './artists.js'
 import { head, complexion, bust } from './faces.js'
 export { loadFaces } from './faces.js'
 import { dress } from './wardrobe.js'
+import { bodyDetails } from './details.js'
 import * as T from 'three'
 import {
   V,
@@ -454,6 +455,7 @@ export function person(parent, i, lead = false) {
     for (const p of [thigh, shin, foot, upper, lower, palm]) bake(p)
     return { thigh, shin, foot, upper, lower, palm, s }
   })
+  bodyDetails(torso, limbs, d, lead, i)
   if (d === announcer) boothKit(neck, torso, limbs[1].palm)
   root.userData.updateRig = dress(root, torso, limbs, d, i, lead, skin)
   root.userData.feet = limbs.map((l) => l.foot)
