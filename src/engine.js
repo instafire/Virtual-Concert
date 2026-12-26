@@ -1,3 +1,4 @@
+import { formationPlot } from './formation-plot.js'
 import { dolly } from './dolly.js'
 import { programCamera } from './program.js'
 import { section, traits } from './director.js'
@@ -20,6 +21,7 @@ import { cast } from './motion.js'
 import { stage } from './stage.js'
 import { gig, colors } from './gig.js'
 import { videoWall } from './wall.js'
+import { fitWall, wallShot } from './video-frame.js'
 export const cameras = [
   'Front row',
   'Close-up',
@@ -120,7 +122,7 @@ export async function engine(canvas, data) {
   addEventListener('resize', () => resize())
   const phone = programCamera()
   const host = hostCamera(cam, canvas, scene)
-  let lastShot = null
+  let lastShot = null, wallFramed = false
   let first = true,
     sidebar = 0
   function render(opts) {
@@ -148,6 +150,10 @@ export async function engine(canvas, data) {
         clock: opts.clock,
       },
     )
+    if (opts.studio && !opts.bout && !opts.relay) {
+      const map = document.getElementById('blockingMap')
+      if (map && !map.hidden) formationPlot(map.querySelector('canvas'), actors, opts.clock)
+    }
     const info = cue(opts.choreo, opts.plan)
     const col = lights(
       f,
@@ -161,7 +167,7 @@ export async function engine(canvas, data) {
       info.beat,
       opts.production,
     )
-    floor(col, f, pulse, colors[look][1], opts.production)
+    floor(col, f, pulse, colors[look][1], opts.production, !!opts.videoArea)
     fx(opts.confetti, actors, opts.practice ? opts.choreo : f, pulse, col, opts.rings)
     const { kind, solo } = section(info.beat, opts.plan)
     const caption =
@@ -225,20 +231,15 @@ export async function engine(canvas, data) {
       live ? videoRT.texture : null,
       side,
       opts.track,
-      opts.screen === 3 && !opts.monitor,
+      opts.screen === 3,
       calls,
       opts.bout,
       opts.relay,
     )
     const x = actors[0].position.x
     const mode = camera === 5 ? [0, 1, 2, 0, 4, 3, 1, 0][Math.floor(beat / 8) % 8] : camera
-    const shortView = innerHeight < 680 && cam.aspect > 1.49
     const frames = [
-      opts.screen === 3
-        ? shortView
-          ? [0, 2.36, 9.7, 0, 1.87, 2.8, 42]
-          : [0, 2.41, 10.06, 0, 1.78, 2.8, 42]
-        : [0, 1.395, 9.74, 0, 1.551, 2.8, 42],
+      [0, 1.395, 9.74, 0, 1.551, 2.8, 42],
       [x + 0.465 * sin(f * 0.19), 1.47, 5.68, x, 1.203, 2.85, 37],
       [-5.32, 1.62, 7.58, -0.23, 1.34, 1.46, 45],
       [5.32, 1.62, 7.58, 0.23, 1.34, 1.46, 45],
@@ -368,9 +369,13 @@ export async function engine(canvas, data) {
       }
       shot = r.part + '-' + r.id + '-' + i + '-' + r.dancer
     }
-    const cutNow = shot !== null && shot !== lastShot
+    // Decide from the selected preset, not the current director cut. A close
+    // shot in an automatic sequence must never switch the player to a monitor.
+    const framed = !!opts.videoArea && !host.active && !opts.dressing && ![1, 6, 7].includes(camera)
+    const cutNow = (shot !== null && shot !== lastShot) || (framed && !wallFramed)
+    wallFramed = framed
     lastShot = shot
-    const [cx, cy, cz, tx, ty, tz, fov] = frames[mode]
+    const [cx, cy, cz, tx, ty, tz, fov] = framed ? wallShot(frames[mode]) : frames[mode]
     const adapt = max(1, (mode === 0 ? 1.51 : 1.06) / cam.aspect)
     host.frame(
       dt,
@@ -393,7 +398,8 @@ export async function engine(canvas, data) {
         : null
     const goal = sidePanel && innerWidth >= 900 ? innerWidth - sidePanel.getBoundingClientRect().left : 0
     sidebar += (goal - sidebar) * (1 - Math.exp(-dt * 11))
-    if (sidebar > 0.5) {
+    if (framed) fitWall(cam, opts.videoArea)
+    else if (sidebar > 0.5) {
       const ratio = 1 - (sidebar / innerWidth) * 0.715
       cam.setViewOffset(
         innerWidth * ratio,
@@ -457,6 +463,9 @@ export async function engine(canvas, data) {
     reset: host.reset,
     host,
     gl,
+    get wallFramed() {
+      return wallFramed
+    },
     get viewCamera() {
       return mainPass.camera
     },

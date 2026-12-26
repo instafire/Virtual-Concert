@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { screenWidth, screenTop, screenBase, screenZ } from './video-frame.js'
 export function parseYouTube(input) {
   const value = input.trim()
   const valid = (id) => /^[\w-]{11}$/.test(id || '')
@@ -57,6 +58,8 @@ export function youtube(update, fail, notify) {
     playing = false,
     version = 0,
     watchdog,
+    lastSeconds = 0,
+    resumeAt = null,
     vol = 0.76,
     title = '',
     repeat = false
@@ -64,6 +67,8 @@ export function youtube(update, fail, notify) {
     version++
     clearTimeout(watchdog)
     enabled = playing = ready = false
+    lastSeconds = 0
+    resumeAt = null
     player?.destroy?.()
     player = null
     mount.replaceChildren()
@@ -72,6 +77,8 @@ export function youtube(update, fail, notify) {
   async function start({ id, start }, onPlaying) {
     stop()
     const request = version
+    let retried = false,
+      continueOnError = false
     enabled = true
     title = 'YouTube'
     mount.hidden = false
@@ -106,9 +113,11 @@ export function youtube(update, fail, notify) {
               onPlaying()
               onPlaying = null
             }
+            if (data === 1) continueOnError = true
+            if (data === 0 || data === 2) continueOnError = false
             playing = data === 1 || (data === 3 && playing)
             title = target.getVideoData?.().title || title
-            if (data === 0 && repeat) {
+            if (data === 0 && repeat && resumeAt === null) {
               target.seekTo(0, true)
               target.playVideo()
             }
@@ -121,11 +130,29 @@ export function youtube(update, fail, notify) {
               notify('Press Play on the YouTube screen to start.')
             }
           },
-          onError: ({ data }) => {
+          onError: ({ data, target }) => {
             if (request !== version) return
+            // A mid-song HTML5 media error can be transient. Retry once in
+            // the same iframe, without changing the selected song or camera.
+            if (data === 5 && continueOnError && !retried && lastSeconds >= 2 && target?.loadVideoById) {
+              retried = true
+              resumeAt = lastSeconds
+              clearTimeout(watchdog)
+              watchdog = setTimeout(() => {
+                if (request === version && resumeAt !== null)
+                  fail('YouTube could not resume this video (5). Try another upload or a local file.')
+              }, 18000)
+              try {
+                target.loadVideoById({ videoId: id, startSeconds: resumeAt })
+                notify('Reconnecting the YouTube video…')
+                return
+              } catch {
+                // Fall back to the normal provider error controls.
+              }
+            }
             const reason = {
               2: 'Check the video address.',
-              5: 'This browser could not play that video.',
+              5: 'YouTube could not play this video (5). Try another upload or use a local file.',
               100: 'That video is private or unavailable.',
               101: 'YouTube blocked this video on the stage (101). Try another upload or use a local file.',
               150: 'YouTube blocked this video on the stage (150). Try another upload or use a local file.',
@@ -139,57 +166,64 @@ export function youtube(update, fail, notify) {
       if (request === version) fail(e.message)
     }
   }
-  // Place the actual, interactive player on the plane of the upstage screen. The native
-  // iframe stays intact. No video frames or audio are read out of the cross-origin player.
+  const drawer = document.getElementById('drawer')
+  const popup = document.getElementById('popup')
+  const header = document.querySelector('header')
+  const nav = document.querySelector('header nav')
+  const deck = document.querySelector('.transport')
+  const bounds = {}
+  function area() {
+    const w = innerWidth,
+      h = innerHeight
+    const clean = document.body.classList.contains('clean')
+    const stacked = w < 760
+    bounds.left = !stacked && !popup.hidden ? popup.getBoundingClientRect().right + 10 : 7
+    bounds.right = !stacked && !drawer.hidden ? drawer.getBoundingClientRect().left - 10 : w - 7
+    bounds.top = clean
+      ? 8
+      : Math.max(header.getBoundingClientRect().bottom, nav.getBoundingClientRect().bottom) + 7
+    bounds.bottom = clean ? h - 14 : Math.max(bounds.top + 80, deck.getBoundingClientRect().top - 8)
+    return bounds
+  }
+  // Project the four corners of a single live player, preserving its timeline,
+  // controls and 16:9 aspect through every camera move.
   const vp = new T.Matrix4(),
     point = new T.Vector4()
-  function align(cam) {
+  function align(cam, framed) {
     if (!enabled) return
     const W = innerWidth,
       H = innerHeight
     vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
-    const width = 6.48,
-      height = (width * 9) / 16,
-      top = 5.55
     function project(x, y) {
-      point.set(x, y, -4.39, 1).applyMatrix4(vp)
+      point.set(x, y, screenZ, 1).applyMatrix4(vp)
       return [((point.w + point.x) * W) / 2, ((point.w - point.y) * H) / 2, point.w]
     }
-    const a = project(-width / 2, top),
-      b = project(width / 2, top),
-      c = project(-width / 2, top - height),
-      d = project(width / 2, top - height)
-    const pos = [a, b, c, d].map(([x, y, w]) => [x / w, y / w, w])
-    const aside = document.getElementById('drawer'),
-      popup = document.getElementById('popup')
-    let right = aside.hidden ? W - 7 : aside.getBoundingClientRect().left - 9
-    const x0 = Math.min(...pos.map((p) => p[0])),
-      x1 = Math.max(...pos.map((p) => p[0]))
-    const h = Math.min(pos[2][1] - pos[0][1], pos[3][1] - pos[1][1])
-    const y0 = Math.min(...pos.map((p) => p[1])),
-      y1 = Math.max(...pos.map((p) => p[1]))
-    const blocked =
-      !popup.hidden && x0 < popup.getBoundingClientRect().right && y1 > popup.getBoundingClientRect().top
+    const a = project(-screenWidth / 2, screenTop),
+      b = project(screenWidth / 2, screenTop),
+      c = project(-screenWidth / 2, screenBase),
+      d = project(screenWidth / 2, screenBase)
+    const outside = ([x, y, w]) =>
+      w <= 0.1 ||
+      x / w < bounds.left - 1 ||
+      x / w > bounds.right + 1 ||
+      y / w < bounds.top - 1 ||
+      y / w > bounds.bottom + 1
+    // A manual host can still turn completely away from the stage.
     const dock =
-      blocked ||
-      cam.position.z <= -4.39 ||
-      pos.some((p) => p[2] < 0.1) ||
-      x0 < 6 ||
-      x1 > right ||
-      h < 199.5 ||
-      x1 - x0 < 300 ||
-      y0 < (document.body.classList.contains('clean') ? 5 : H < 680 ? 58 : 64) ||
-      y1 > H * 0.625
+      !framed &&
+      (cam.position.z <= screenZ ||
+        [a, b, c, d].some(outside) ||
+        Math.min(c[1] / c[2] - a[1] / a[2], d[1] / d[2] - b[1] / b[2]) < 200)
     if (dock) {
-      const wid = Math.max(200, Math.min(384, aside.hidden ? W - 20 : Math.max(211, right - 14)))
+      const wid = Math.max(200, Math.min(384, bounds.right - bounds.left))
       const ht = Math.max(201, (wid * 9) / 16)
       mount.style.width = wid + 'px'
       mount.style.height = ht + 'px'
-      const left = !aside.hidden ? 10 : W - wid - 12
+      const left = !drawer.hidden ? 10 : W - wid - 12
       mount.style.transform = 'translate(' + left + 'px,' + (W < 700 ? 111 : 87) + 'px)'
     } else {
-      const w = 640,
-        h = 360
+      const w = H >= 1000 ? 960 : W < 570 ? 384 : 640,
+        h = (w * 9) / 16
       mount.style.width = w + 'px'
       mount.style.height = h + 'px'
       const x = b.map((v, i) => (v - a[i]) / w),
@@ -198,6 +232,10 @@ export function youtube(update, fail, notify) {
         (z) => z / a[2],
       )
       mount.style.transform = 'matrix3d(' + m.join(',') + ')'
+      if (W < 760 && (!drawer.hidden || !popup.hidden)) {
+        const below = Math.ceil(Math.max(c[1] / c[2], d[1] / d[2])) + 9
+        document.body.style.setProperty('--wall-bottom', below + 'px')
+      }
     }
     const destination = dock ? 'monitor' : 'wall'
     if (mount.dataset.position !== destination) mount.dataset.position = destination
@@ -205,6 +243,7 @@ export function youtube(update, fail, notify) {
   return {
     start,
     stop,
+    area,
     align,
     play() {
       if (ready) player.playVideo()
@@ -213,7 +252,12 @@ export function youtube(update, fail, notify) {
       if (ready) player.pauseVideo()
     },
     seek(n) {
-      if (ready) player.seekTo(n, true)
+      if (ready) {
+        if (resumeAt !== null) clearTimeout(watchdog)
+        resumeAt = null
+        lastSeconds = n
+        player.seekTo(n, true)
+      }
     },
     volume(n) {
       vol = n
@@ -236,7 +280,16 @@ export function youtube(update, fail, notify) {
       return !playing
     },
     get seconds() {
-      return ready ? player.getCurrentTime() || 0 : 0
+      if (!ready) return 0
+      const current = player.getCurrentTime() || 0
+      if (resumeAt !== null) {
+        // While the provider refills its buffer it may briefly report 0.
+        if (!playing || current < resumeAt) return resumeAt
+        resumeAt = null
+        clearTimeout(watchdog)
+      }
+      if (current > 0) lastSeconds = current
+      return current
     },
     get duration() {
       return ready ? player.getDuration() || 0 : 0

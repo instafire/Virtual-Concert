@@ -28,7 +28,9 @@ const info = {
   necks: JSON.parse(read('assets/neck.json')),
   skins: list((i) => data('assets/skin' + i + '.webp', 'image/webp')),
   portraits: Array.from({ length: 16 }, (_, i) =>
-    fs.existsSync('assets/artist' + i + '.webp')
+    fs.existsSync('assets/tour-portraits/artist' + i + '.webp')
+      ? data('assets/tour-portraits/artist' + i + '.webp', 'image/webp')
+      : fs.existsSync('assets/artist' + i + '.webp')
       ? data('assets/artist' + i + '.webp', 'image/webp')
       : '',
   ),

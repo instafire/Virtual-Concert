@@ -1,5 +1,7 @@
 import * as T from 'three'
+import {markPlate,packPlates,stackHardware,wedgeHardware,flightHardware,deckTrim,deckConsole} from './venue-detail.js'
 import { stageLighting } from './stage-lighting.js'
+import { screenTop, screenBase, screenWidth, screenHeight } from './video-frame.js'
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
 import {
   V,
@@ -70,6 +72,7 @@ function array(p, x) {
     z += 0.037 * j
     let q = group(a, 0, -j * 0.347, -z * 0.36)
     q.rotation.x = 0.022 + j * j * 0.007
+    stackHardware(q); if(j===6)markPlate(q,0,0,-.055,.327,.276,.072)
     box(q, black, 0, 0, 0, 0.91, 0.333, 0.57)
     box(q, 0x272832, 0, 0, 0.294, 0.867, 0.277, 0.02)
     for (let i = -4; i <= 4; i++) box(q, black, 0, i * 0.029, 0.31, 0.852, 0.014, 0.016)
@@ -85,6 +88,7 @@ function wedge(p, x, z, side) {
   a.rotation.y = side * 0.12
   const q = group(a)
   q.rotation.x = -0.35
+  wedgeHardware(q,side)
   box(q, black, 0, 0, 0, 0.858, 0.325, 0.479, 0.04)
   box(q, coal, 0, 0.167, 0, 0.795, 0.03, 0.421)
   for (let j = -6; j <= 6; j++) box(q, cap, 0, 0.19, j * 0.03, 0.796, 0.009, 0.014)
@@ -108,6 +112,7 @@ function wedge(p, x, z, side) {
 function dj(p, s) {
   const q = group(p, s * 5.35, 0.19, -2.45)
   q.rotation.y = -s * 0.268
+  deckConsole(q)
   box(q, black, 0, 0.475, 0, 1.89, 0.869, 0.76)
   for (let i of [-1, 1]) {
     box(q, iron, i * 0.87, 0.483, 0.387, 0.052, 0.91, 0.06)
@@ -157,6 +162,7 @@ function wings(parent, s) {
   ]) {
     const a = group(p, s * x, 0, z)
     a.rotation.y = -s * 0.49
+    flightHardware(a,w,h)
     box(a, cap, 0, h * 0.5 + 0.08, 0, w, h, 0.64)
     for (let d of [-1, 1]) {
       box(a, iron, d * (w / 2 - 0.01), h * 0.5 + 0.08, 0.31, 0.04, h, 0.044)
@@ -383,26 +389,41 @@ function floor(scene) {
 }
 export function stage(scene) {
   const p = group(scene)
+  const roof = group(scene)
+  const cabinet = group(scene, 0, 0.68, 0)
+  const extension = group(scene)
+  const lift = screenTop - 5.621
+  for (const side of [-1, 1]) {
+    const x = side * (screenWidth / 2 + 0.048)
+    box(extension, trim, x, screenBase + screenHeight / 2, -4.332, 0.032, screenHeight, 0.018)
+  }
+  for (const y of [screenBase - 0.049, screenTop + 0.049]) {
+    box(extension, black, 0, y, -4.385, screenWidth, 0.096, 0.048)
+    box(extension, trim, 0, y, -4.354, screenWidth, 0.026, 0.019)
+  }
   const mirror = floor(scene)
   const lights = stageLighting(scene)
   box(p, 0x10111b, 0, -0.68, -0.46, 18, 1.29, 10.21)
-  box(p, black, 0, 3.19, -4.55, 11.48, 5.02, 0.26)
+  box(cabinet, black, 0, 2.51, -4.55, 11.48, 5.02, 0.26)
   box(p, 0x090911, 0, 4.3, -6.3, 29, 12, 0.2)
-  box(p, 0x0c0c11, 0, 7.95, 0.075, 25, 0.216, 24)
-  for (let i = -9; i <= 9; i++) box(p, coal, i, 7.69, 0, 0.09, 0.245, 21)
-  for (let y of [0.732, 5.693]) box(p, iron, 0, y, -4.388, 11.5, 0.058, 0.106)
-  for (let x of [-5.713, 5.713]) box(p, iron, x, 3.205, -4.387, 0.064, 4.97, 0.11)
-  truss(p, [-9, 6.14, -4.25], [9, 6.14, -4.25])
-  for (let z of [-2.07, 0.815, 3.85]) truss(p, [-10, 6.73, z], [10, 6.73, z], 0.48)
-  for (let x = -9; x <= 9; x += 3) truss(p, [x, 7.06, -6], [x, 7.06, 5.6])
+  box(roof, 0x0c0c11, 0, 7.95, 0.075, 25, 0.216, 24)
+  for (let i = -9; i <= 9; i++) box(roof, coal, i, 7.69, 0, 0.09, 0.245, 21)
+  box(p, iron, 0, 0.732, -4.388, 11.5, 0.058, 0.106)
+  box(roof, iron, 0, 5.693, -4.388, 11.5, 0.058, 0.106)
+  for (let x of [-5.713, 5.713]) box(cabinet, iron, x, 2.525, -4.387, 0.064, 4.97, 0.11)
+  truss(roof, [-9, 6.14, -4.25], [9, 6.14, -4.25])
+  for (let z of [-2.07, 0.815, 3.85]) truss(roof, [-10, 6.73, z], [10, 6.73, z], 0.48)
+  for (let x = -9; x <= 9; x += 3) truss(roof, [x, 7.06, -6], [x, 7.06, 5.6])
   for (let s of [-1, 1]) {
     for (let [x, z] of [
       [5.91, -4.19],
       [7.98, -2.95],
       [7.05, 0.545],
       [8.56, 3.5],
-    ])
+    ]) {
       truss(p, [x * s, 0.005, z], [x * s, 6.98, z], 0.355)
+      truss(extension, [x * s, 6.98, z], [x * s, 6.98 + lift, z], 0.355)
+    }
     for (let i = 0; i < 7; i++) {
       let x = (9 + i * 0.105) * s
       box(p, i % 2 ? 0x171325 : 0x0b0a15, x, 3.22, 0, 0.14, 7.54, 14)
@@ -465,15 +486,15 @@ export function stage(scene) {
   }
   for (let i = -15; i <= 15; i++) {
     const x = i * 0.541
-    box(p, 0x232134, x, 5.85, -4.073, 0.509, 0.133, 0.109)
+    box(roof, 0x232134, x, 5.85, -4.073, 0.509, 0.133, 0.109)
     for (let j = -2; j <= 2; j++)
-      box(p, i % 3 ? trim : led, x + 0.091 * j, 5.85, -4.01, 0.079, 0.073, 0.025)
+      box(roof, i % 3 ? trim : led, x + 0.091 * j, 5.85, -4.01, 0.079, 0.073, 0.025)
   }
   for (let s of [-1, 1]) {
     // Tensioned fly bars and the return edges of the video cabinet.
     for (let i = 0; i < 6; i++) {
       const x = s * (1.52 + i * 1.52)
-      rod(p, iron, [x, 6.07, -2.08], [x, 6.65, -2.08], 0.041)
+      rod(roof, iron, [x, 6.07, -2.08], [x, 6.65, -2.08], 0.041)
     }
     for (let i = 0; i < 27; i++) {
       const x = s * (0.137 + i * 0.21)
@@ -490,9 +511,17 @@ export function stage(scene) {
         box(p, k === 0 ? led : trim, s * (4.597 + k * 0.12), 0.033, z, 0.063, 0.011, 0.132)
     }
   }
+  deckTrim(p)
+  packPlates(p)
   bake(p)
+  bake(roof)
+  bake(cabinet)
+  bake(extension)
   const dynamic = p.children.find((o) => o.isMesh && o.material.name === 'accent')
-  return function (color, t, pulse, secondary, production) {
+  return function (color, t, pulse, secondary, production, streaming) {
+    extension.visible = streaming
+    roof.position.y = streaming ? lift : 0
+    cabinet.scale.y = 1 + roof.position.y / 5.02
     lights(color, t, pulse, secondary, production)
     const u = mirror.material.uniforms
     u.accent.value.copy(color)

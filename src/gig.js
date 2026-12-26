@@ -1,3 +1,4 @@
+import { shoeContact } from './presence.js'
 import { hall } from './hall.js'
 import { fountains, productionFX } from './pyrotechnics.js'
 import * as T from 'three'
@@ -435,6 +436,7 @@ export function gig(scene) {
     }),
   )
   scene.add(dust)
+  const sole={}, heelProbe=V(), toeProbe=V()
   const cycleColor = new T.Color()
   return (t, pulse, look, level, burst, smoke, actors, lasers, beat, production) => {
     const [base, b] = colors[look]
@@ -490,9 +492,11 @@ export function gig(scene) {
       for (let k = 0; k < 2; k++) {
         const limb = actors[i].userData.feet[k]
         const spot = feet[i * 2 + k]
-        const a = limb.position.clone().multiply(actors[i].scale).applyQuaternion(actors[i].quaternion)
-        spot.position.set(x + a.x, 0.021, z + a.z + 0.042)
-        spot.material.opacity = sat(1 - (a.y - 0.116) * 3.5) * 0.98
+        shoeContact(sole,actors[i],limb,heelProbe,toeProbe)
+        spot.position.set(sole.x, .021, sole.z)
+        spot.rotation.z=sole.angle
+        spot.scale.set(sole.width,sole.length,1)
+        spot.material.opacity=sole.alpha
       }
       pool[i].material.color.copy(i % 2 ? a : b).addScalar(i === 0 || i === 7 ? 0.279 : 0.095)
       if (i === 8) pool[i].material.color.setHex(0x50d6aa)
@@ -506,7 +510,7 @@ export function gig(scene) {
     dust.position.x = 0.33 * cos(t * 0.271)
     fans(t, pulse, a, lasers)
     crowd(t, level, a, b, production.marquees)
-    auditorium(t, pulse, a)
+    auditorium(t, pulse, a, level)
     fire(burst, production.quality)
     return a
   }

@@ -233,7 +233,7 @@ function playYoutube() {
     if (s.custom?.url) URL.revokeObjectURL(s.custom.url)
     s.custom = { youtube: true, file: { name: 'YouTube' } }
     s.track = -1
-    if (!menu) camera(0)
+    if (!menu && (E.host.active || ![5, 11, 12].includes(s.camera))) camera(0)
   })
   yt.volume(s.muted || live.hold ? 0 : s.volume)
   yt.loop(p.loop)
@@ -932,7 +932,7 @@ function showMenu() {
       '<form id="ytForm"><label for="ytLink">Video link</label><input id="ytLink" autocomplete="off" spellcheck="false" placeholder="youtube.com/watch?v=…" required aria-describedby="ytError"><p id="ytError" role="alert"></p><button class="primary" type="submit">Play on stage</button></form>' +
       '<div id="ytOptions" class="grid" hidden><a id="ytWatch" class="secondary" target="_blank" rel="noopener">Open on YouTube ↗</a><button class="secondary" data-id="load">Use local file</button></div>' +
       (yt.active ? '<button class="secondary" data-id="unload">Return to built-in music</button>' : '') +
-      '<p>Set the tempo in Show controls. If the screen leaves the shot, the player moves to a monitor. Recording is available for local and built-in tracks.</p>'
+      '<p>Crew director, Director and One take keep the full video wall in view. Set the tempo in Show controls. Recording is available for local and built-in tracks.</p>'
     $('ytLink').value = ytInput
     youtubeError(ytReason)
     $('ytLink').oninput = () => youtubeError('')
@@ -1625,7 +1625,7 @@ function render(ms) {
     track: s.track,
     screen: pass ? 5 : yt.active ? 3 : duel.active ? 2 : s.screen === 3 ? 4 : s.screen,
     rings: s.rings,
-    monitor: yt.active && $('ytSurface').dataset.position === 'monitor',
+    videoArea: yt.active ? yt.area() : null,
     voice,
     preview,
     energy,
@@ -1639,7 +1639,7 @@ function render(ms) {
     camera,
     time: pass && !preview ? t * 0.625 : (bout?.clock ?? (preview ? time : frozen)),
   })
-  if (yt.active) yt.align(E.viewCamera)
+  if (yt.active) yt.align(E.viewCamera, E.wallFramed)
   if (!document.body.dataset.ready) {
     document.body.dataset.ready = 'yes'
     $('boot').hidden = true

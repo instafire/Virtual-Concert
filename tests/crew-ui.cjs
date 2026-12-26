@@ -20,7 +20,7 @@ const { chromium } = require('playwright-core'),
       console.error(e.message)
     })
     page.on('console', (m) => console.log(m.type(), m.text().slice(0, 1280)))
-    await page.goto(require('url').pathToFileURL(path.resolve('Cypher.html')).href)
+    await page.goto(process.env.APPURL || require('url').pathToFileURL(path.resolve('Cypher.html')).href)
     await page.waitForSelector('body[data-ready]', { timeout: 30000, state: 'attached' })
     const click = (n, i) =>
       page.click('[data-id="' + n + '"]' + (i !== undefined ? '[data-number="' + i + '"]' : ''))

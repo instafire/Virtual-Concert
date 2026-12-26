@@ -1262,6 +1262,13 @@ kbd {
 body:has(#ytSurface[data-position='monitor']:not([hidden])) #drawer:not([hidden]) {
   max-width: calc(100vw - 254px);
 }
+@media (max-width: 759px) {
+  body:has(#ytSurface[data-position='wall']:not([hidden])) :is(#drawer, #popup):not([hidden]) {
+    top: var(--wall-bottom, 50dvh);
+    bottom: auto;
+    max-height: calc(100dvh - var(--wall-bottom, 50dvh) - var(--gap));
+  }
+}
 @media (max-width: 568px) {
   body:has(#ytSurface[data-position='monitor']:not([hidden])) #drawer:not([hidden]),
   body:has(#ytSurface[data-position='monitor']:not([hidden])) #popup:not([hidden]) {
@@ -3374,3 +3381,30 @@ body:has(#drawer.lineup:not([hidden])) .quick {
     padding: 10px;
   }
 }
+
+#drawer.studio .mapToggle{width:100%;justify-content:space-between;display:flex;padding:3px 8px;text-align:left;background:#ffffff06;border:1px solid #ffffff16;color:#c8d9d5;border-radius:5px;margin-bottom:6px}
+#blockingMap{padding:4px 5px 6px;border:1px solid #31403f;background:#131d21;border-radius:5px;margin-bottom:6px}
+#blockingMap canvas{display:block;width:100%;height:auto}
+#blockingMap small{display:block;font-size:10px;color:#b4cecb;line-height:1.45}
+/* A rehearsal call sheet: stage stays visible; the next phrase is readable at a glance. */
+.cueDeck{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:9px;background:#14171c;border:1px solid #31524e;border-radius:10px;margin:0 0 8px;padding:6px 10px}
+.cueDeck canvas{display:block;width:52px;height:42px;border-radius:6px;background:linear-gradient(160deg,#233431,#121b1d)}
+.cueDeck small,.cueDeck b,.cueDeck span{display:block}
+.cueDeck small{font:750 9px Inter,sans-serif;letter-spacing:.14em;color:#95ded1}
+.cueDeck b{font-size:14px;color:#f4f7f6;line-height:1.25;overflow-wrap:anywhere}
+.cueDeck span{color:#b9cac7;font-size:11px}
+.cueDeck output{font:650 11px Inter,sans-serif;font-variant-numeric:tabular-nums;color:#a1ebd7;white-space:nowrap;background:#1d3530;border:1px solid #36544c;border-radius:5px;padding:3px 6px}
+#drawer.studio .cueJump{display:flex;align-items:center;flex:1;min-width:0;text-align:left;border:0;background:transparent;padding:3px 2px;min-height:27px;gap:2px;color:inherit;justify-content:flex-start}
+#drawer.studio .cueJump span{flex:none}
+#drawer.studio .cueJump b{line-height:1.16;font-size:12px}
+#drawer.studio .cueJump:hover:not(:disabled){background:#ffffff10}
+#drawer.studio .cueJump:disabled{opacity:1;cursor:default}
+#drawer.studio .cueJump:focus-visible,.editor button:focus-visible{outline:2px solid #9de7d8;outline-offset:-2px}
+.editor .fileActions{display:flex;gap:6px}
+#drawer.studio .fileActions button,.editor #routineReview button{border:1px solid #ffffff24;background:#ffffff08;border-radius:6px}
+.editor .fileHint{color:#b5b7c3;line-height:1.4}
+.editor #routineReview:not([hidden]){border:1px solid #477065;border-radius:8px;padding:8px;background:#152720}
+.editor #routineReview p{color:#d2e3db;line-height:1.4}
+.editor #routineReview button{margin-right:5px}
+#routineMessage:not(:empty){font-size:12px;color:#e3e7e6;padding:6px}
+@media(max-width:435px){.cueDeck{grid-template-columns:40px minmax(0,1fr) auto;gap:6px}.cueDeck canvas{width:40px;height:34px}#drawer.studio .cueJump b{font-size:11px}}

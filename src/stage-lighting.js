@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {lampHousing} from './venue-detail.js'
 import { group, box, cyl, rod, bake, metal, sin, cos, PI, TAU } from './parts.js'
 
 // The same LED driver runs the stepped meters on both DJ booths, the top
@@ -62,6 +63,7 @@ export function stageLighting(scene) {
     for (let k = 0; k < 7; k++) {
       const x = sign * (0.42 + k * 0.827)
       const pair = group(mounts, x, 6.035, -3.51)
+      lampHousing(pair)
       rod(pair, steel, [0, 0.045, -0.59], [0, 0, 0], 0.024)
       box(pair, dark, 0, 0, 0, 0.79, 0.25, 0.23, 0.019)
       for (let j = 0; j < 5; j++) {

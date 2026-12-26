@@ -46,6 +46,7 @@ const small = [
     [57, -109, 49],
   ],
 ]
+export const handLandmarks=(wrist)=>wrist[0]>0.44?large:small
 const v = (a) => new T.Vector3(...a)
 const smooth = T.MathUtils.smoothstep
 function finger([a, b], i) {
@@ -78,7 +79,7 @@ function bendDigit(point, { origin, dir, axis, length }, thumb) {
 }
 export function handShapes(geometry, wrist, rightOnly) {
   const p = geometry.attributes.position
-  const fingers = (wrist[0] > 0.44 ? large : small).map(finger)
+  const fingers = handLandmarks(wrist).map(finger)
   const shapes = [p.clone(), p.clone(), p.clone()]
   const point = new T.Vector3(),
     delta = new T.Vector3()

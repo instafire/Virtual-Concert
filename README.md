@@ -2,11 +2,29 @@
 
 Direct a live 3D show or host a rap battle in **Cypher Studio 11**. Press **I** to [cue the stage effects](#direct-the-stage-effects). In [Mic Relay](#run-a-mic-relay) the audience chooses who gets the next verse. Choose from 16 artists, choreograph six dancers with 180 moves, and control the cameras, lighting and video wall. Open the [TikTok LIVE guide](#broadcast-with-tiktok-live-studio) to set up a portrait show and chat voting.
 
-[Download for Windows](https://github.com/instafire/Virtual-Concert/releases/download/v11.0.1/Cypher-Studio-11.0.1.exe) · [Download the offline HTML game](https://github.com/instafire/Virtual-Concert/releases/download/v11.0.1/Cypher-Studio-11.0.1.html) · [Watch the stage demo](https://github.com/instafire/Virtual-Concert/releases/download/v11.0.0/Cypher-Studio-11-Stage.mp4) · [All release files](https://github.com/instafire/Virtual-Concert/releases/tag/v11.0.1)
+[Download for Windows](https://github.com/instafire/Virtual-Concert/releases/download/v11.0.2/Cypher-Studio-11.0.2.exe) · [Download the offline HTML game](https://github.com/instafire/Virtual-Concert/releases/download/v11.0.2/Cypher-Studio-11.0.2.html) · [Watch the stage demo](https://github.com/instafire/Virtual-Concert/releases/download/v11.0.0/Cypher-Studio-11-Stage.mp4) · [All release files](https://github.com/instafire/Virtual-Concert/releases/tag/v11.0.2)
 
 ![Kairo and the crew on the animated stage with four flame jets](docs/showtime.jpg)
 
 Use a desktop browser with WebGL 2 and hardware acceleration. The game was tested in Chrome for Windows.
+
+### Local 11.0.6: Rehearse the handoff
+
+In Dance Studio (**B**), open **My routine**, pause the track and select any cue name to rehearse from that step without seeking the song. Expand **Formation map** to see the lead and six numbered dancers move and turn from above, with short trails showing where they came from. The Up next card sketches the coming move, countdown, and assigned effect, including the loop back to cue one. Export routine saves a versioned JSON cue sheet with your moves, beats per move and effects. Import shows a preview; nothing is replaced unless you choose **Use this routine**. Undo restores the previous sequence. Outfits, camera shots, media and show settings are not in the file. In Battle and Cup, MC Knox now shifts his weight onto a planted shoe as the other foot lifts and rolls through his walk between marks.
+
+Launch **Cypher-Studio-11.0.6.exe** locally. The 11.0.5 executable remains available. `npm run test:rehearsal` covers the gait and portable cues. To exercise download, import, preview and undo on the real packaged app, set `APPURL` to its localhost URL and run `npm run test:rehearsal:entry`; it uses temporary Chrome profiles.
+
+### Local 11.0.5: Stage presence
+
+This is an additive acting and stage pass: irregular blinks, softer eyelids, listening and victory reactions, cue-card glances, small weight changes, shoe-relative contact shadows and staggered upper-balcony motion. Existing choreography, costumes, music, camera framing and Battle prop sockets remain in place. Run `node tests/presence.js` for the acting, sole-contact and instancing checks. Launch **Cypher-Studio-11.0.5.exe**; 11.0.4 is kept alongside it for rollback.
+
+### Local 11.0.4: Battle grips
+
+The local Windows build is **Cypher-Studio-11.0.4.exe**. In Battle, performers wrap their costume hands around the microphone shaft, the host pinches the two faces of the cue card, and the Cup winner holds the award by its stem. The previous 11.0.3 executable remains available locally. Run `node tests/prop-grip.js` to check all ten source rigs.
+
+### Local 11.0.3: touring details
+
+The original stage and rigs remain in place. The local Windows package is **Cypher-Studio-11.0.3.exe**. Compare **Close-up** and **Front row**: the cast has dye-aware embroidered patches, cut-specific stitching, stage in-ears, eye and hair finishing, and small hardware on the mics and watches. Equipment labels, monitor grilles, deck tape, case fittings and balcony markers belong to the existing venue. Artist-selector portraits were rendered from the same rigs; original portrait assets remain the build fallback. Version 11.0.2 remains available locally for rollback.
 
 ## Run from source
 
@@ -24,8 +42,8 @@ Press **Ctrl+C** to stop the server. Run `npm test` after building for the chore
 
 ## Launch
 
-- **Windows** • Double-click **Cypher-Studio-11.0.1.exe**. This unsigned portable app hosts the game only on your PC and opens your default browser at `http://localhost:48672/` or another free port. It installs nothing. After the game stops sending heartbeats, the host closes in about two and a half minutes. Reopen the launcher if you need to refresh a long-suspended tab.
-- **Offline** • Open **Cypher-Studio-11.0.1.html** directly in Chrome or Edge for the built-in tracks, battles, Mic Relay, local files and recording. The HTML and Windows versions contain the same game. The HTML file needs a local HTTP origin for YouTube.
+- **Windows** • Double-click **Cypher-Studio-11.0.2.exe**. This unsigned portable app hosts the game only on your PC and opens your default browser at `http://localhost:48672/` or another free port. It installs nothing. After the game stops sending heartbeats, the host closes in about two and a half minutes. Reopen the launcher if you need to refresh a long-suspended tab.
+- **Offline** • Open **Cypher-Studio-11.0.2.html** directly in Chrome or Edge for the built-in tracks, battles, Mic Relay, local files and recording. The HTML and Windows versions contain the same game. The HTML file needs a local HTTP origin for YouTube.
 - **Source build** • The build produces **Cypher.html**. On Windows, `build-windows.ps1` builds the portable launcher with the .NET Framework compiler. The repository includes all runtime assets. No art, voice or external 3D tools are required to build the game.
 
 ## Direct the stage effects
@@ -238,12 +256,12 @@ Shots save to the browser profile for the current page origin when storage is av
 
 ## YouTube on stage
 
-**Upgrading from 11.0.0** • Open a new tab with the updated launcher. Some music videos returned error 150 when the player loaded from a numeric address. Version 11.0.1 uses `localhost` and redirects older numeric links served by the new host. Browsers store shots, outfits, routines and history separately for each hostname and port. Saves from the old address remain there.
+**Upgrading from 11.0.0** • Open a new tab with the updated launcher. Some music videos returned error 150 when the player loaded from a numeric address. The new launcher uses `localhost` and redirects older numeric links served by the new host. Browsers store shots, outfits, routines and history separately for each hostname and port. Saves from the old address remain there.
 
 1. Start the Windows launcher or local Node server. In **Showcase**, select **YouTube**. Paste a watch, shortened, Shorts, live or embed link to a single video or enter its ID. Start times such as `?t=1m15s` are supported.
-2. Select **Play on stage**. The video supplies the soundtrack and appears in the upper center of the LED wall. If the browser blocks automatic playback, press the native Play button. Click the stage to return keyboard control to the host.
+2. Select **Play on stage**. The video supplies the soundtrack and fills a raised 16:9 screen across the full width of the rear wall. The original aspect ratio is preserved, so some videos have black bars. If the browser blocks automatic playback, press the native Play button. Click the stage to return keyboard control to the host.
 3. Choose the artist and set **Tempo** in **Show controls**. The performers use the video clock and your BPM setting. The app has no access to the YouTube audio signal, so mouth movement and the beat grid are approximations. Tracks with a long intro, tempo changes or a beat offset may drift.
-4. Use the transport for play, pause, seek, loop, volume and mute. The actual YouTube player stays interactive. If a shot puts the wall too far out of frame or leaves too little space for the player, it moves to a corner monitor. Select **Front row** to return. For the best view, use a landscape window at least 1280 × 720 and press **F** for full screen.
+4. Use the transport for play, pause, seek, loop, volume and mute. The actual YouTube player stays interactive. Select **Crew director**, **Director** or **One take** before or during playback. These automatic cameras keep the whole screen visible as the shot changes. Use **H** to hide the controls and **F** for full screen. A deliberate close-up, backstage shot, wardrobe preview or manual camera move can still take you away from the wall. In that case the player moves to a monitor until you return to a stage view.
 5. Choose **YouTube → Return to built-in music** or select another track to unload the player. Starting a battle also unloads it.
 
 If YouTube rejects the video before playback, Studio keeps your local or built-in track, its playback position and the current camera. **Open on YouTube** opens the selected video at its requested time in another tab. **Use local file** plays an audio or video file from your computer on stage. If a link includes a playlist or radio mix, Studio plays the selected video only.
@@ -349,9 +367,9 @@ Run `node tests/crew-ui.cjs` to check the new controls at desktop and phone widt
 
 Run `npm run test:battle` for a recorded match in Director mode with the expanded lineup. Setting SNAPS=1 also saves the recording and stills in the build directory.
 
-Run `npm run test:youtube:offline` after building to check the local redirect, host validation, heartbeat and recovery from simulated player errors 101, 150 and 153. It starts a temporary local server unless you set `APPURL` to a running launcher.
+Run `npm run test:youtube:offline` after building to check the local redirect, host validation, heartbeat and recovery from simulated player errors 101, 150 and 153. It also checks a full Crew director cycle, all six soloist shots, Director and One take, plus panel placement at desktop and mobile widths. It starts a temporary local server unless you set `APPURL` to a running launcher.
 
-The optional `npm run test:youtube` check needs the local server and internet access. It plays YouTube’s developer demonstration and a music video on the wall. Set `APPURL` for a different local port or `MUSIC_IDS` for a comma-separated list of video IDs. Video availability can change.
+The optional `npm run test:youtube` check needs the local server and internet access. It plays YouTube’s developer demonstration and a music video on the wall. Set `APPURL` for a different local port or `MUSIC_IDS` for a comma-separated list of video IDs. Video availability can change. To check a full minute of real Crew Director playback against the Windows launcher, run `node tests/youtube-crew-minute.cjs`; optionally set `MUSIC_ID` to an embeddable video at least 65 seconds long. The check watches the playhead, camera, full-wall bounds and player identity. An HTML5 playback error (5) after a song has started triggers one same-player retry from the last playback time; a persistent error offers another upload or a local file. Embedding restrictions are not retried.
 
 ## Engine map
 
@@ -373,7 +391,8 @@ The optional `npm run test:youtube` check needs the local server and internet ac
 | src/lens.js | Free camera navigation, pointer picking, zoom and saved shots |
 | src/wardrobe.js | Skinned apparel, body geometry, materials and bone retargeting |
 | src/hall.js | Balcony seating, audience instancing, phone lights and overhead bridge |
-| src/youtube.js | Link parsing, player lifecycle, projection and docked monitor |
+| src/youtube.js | Link parsing, player lifecycle and interactive video projection |
+| src/video-frame.js | Stage screen dimensions and camera framing for YouTube |
 | Studio.cs and serve.cjs | Windows and Node loopback servers |
 | src/artists.js | Stage personas, body proportions, hair, skin, colors and outfit tuples |
 | src/faces.js | Textured heads, eye and mouth targets, hair, brows and accessories |

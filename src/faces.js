@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { irisFinish, enamelFinish, inEar, looseFibers } from './tour-detail.js'
 import {
   rng,
   sin,
@@ -184,8 +185,24 @@ function skinMaterial(d) {
  float freckles=(1.-smoothstep(.08,.27,length(fract(cell)-.5)))*smoothstep(.72,.99,dotSpot);
  col*=1.-.77*spots*front*freckles*(1.-smoothstep(.008,.024,abs(y+.022)));
  col*=.76+.24*smoothstep(-.16,-.103,y);
+ // Warm cheek and lip undertones are local, not a skin-color preset.
+ float cheekPlane=exp(-dot(vec2((x-.052)/.028,(y+.040)/.023),vec2((x-.052)/.028,(y+.040)/.023)))*front;
+ float trough=exp(-pow((y+.015+.19*(x-.032))/.0048,2.))*smoothstep(.010,.025,x)*(1.-smoothstep(.045,.062,x))*front;
+ float philtrum=exp(-pow((x-.005)/.0028,2.))*exp(-pow((mouth-.019)/.009,2.))*front;
+ col*=vec3(1.+.065*cheekPlane,1.-.031*cheekPlane,1.-.025*cheekPlane)*(1.-.078*trough+.037*philtrum);
+ float lipGrain=sin(st.x*1950.+sin(st.y*380.))*.5+.5;
+ col*=1.+lips*visible*(lipGrain-.5)*.095;
  diffuseColor.rgb=col;`,
       )
+  }
+  const colorPass=m.onBeforeCompile
+  m.onBeforeCompile=(s,r)=>{
+    colorPass.call(m,s,r)
+    s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      vec2 zone=restPoint.xy;
+      float noseOil=exp(-dot((zone-vec2(0.,-.030))/vec2(.019,.035),(zone-vec2(0.,-.030))/vec2(.019,.035)));
+      float mouthSheen=exp(-dot((zone+vec2(0.,lipLine))/vec2(.028,.011),(zone+vec2(0.,lipLine))/vec2(.028,.011)));
+      roughnessFactor=clamp(roughnessFactor+front*(.043*cheekPlane-.115*noseOil-.10*mouthSheen),.38,.78);`)
   }
   return m
 }
@@ -206,7 +223,8 @@ function features(d) {
     smile = attr.clone(),
     rounded = attr.clone(),
     wide = attr.clone(),
-    brow = attr.clone()
+    brow = attr.clone(),
+    accentBrow = attr.clone()
   for (let i = 0; i < attr.count; i++) {
     let x = attr.getX(i),
       y = attr.getY(i),
@@ -249,11 +267,13 @@ function features(d) {
       smooth(1 - abs(abs(x) - 0.032) / 0.039) *
       smooth((z + 0.015) / 0.026)
     brow.setXYZ(i, x, y - relax + 0.0047 * lift, z + 0.0013 * lift)
+    const asym = lift * smooth((x * (d.id % 2 ? 1 : -1) + .004) / .02)
+    accentBrow.setXYZ(i, x, y-relax+.009*asym, z+.0014*asym)
     const corner = smooth((0.018 - abs(abs(x) - 0.026)) / 0.018) * smooth(1 - abs(mouth) / 0.019) * edge
     smile.setXYZ(i, x + Math.sign(x) * corner * 0.0025, y + 0.004 * corner - relax, z)
   }
   shape.computeVertexNormals()
-  shape.morphAttributes.position = [open, blink, smile, rounded, wide, brow]
+  shape.morphAttributes.position = [open, blink, smile, rounded, wide, brow, accentBrow]
   return shape
 }
 function eyes(g, d, face) {
@@ -262,23 +282,28 @@ function eyes(g, d, face) {
   for (let s of [-1, 1]) {
     const pivot = group(g, s * 0.032, eyeLevel[d.skin], 0.0031)
     const sclera = std(d.skin === 0 || d.skin === 1 ? 0x947e73 : 0xb49e8e, { roughness: 0.53 })
+    // Soft upper-lid occlusion leaves the white visible at the corners, instead of a bright bead.
+    sclera.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec2 socketXY;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsocketXY=position.xy;')
+      shader.fragmentShader='varying vec2 socketXY;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=1.-.29*smoothstep(-.04,.82,socketXY.y)-.09*smoothstep(.52,.96,abs(socketXY.x));')
+    }
     egg(pivot, sclera, 0, 0, 0, 0.0153, 0.0134, 0.01535)
     egg(pivot, 0x1f1715, 0, 0, 0.0144, 0.00686, 0.00686, 0.00175)
-    egg(pivot, std(iris, { roughness: 0.44 }), 0, 0, 0.01525, 0.0058, 0.0058, 0.00121)
+    egg(pivot, irisFinish(iris), 0, 0, 0.01525, 0.0058, 0.0058, 0.00121)
     egg(pivot, 0x090710, 0, 0, 0.01644, 0.00358, 0.00364, 0.00068)
     egg(pivot, 0xfaf4e9, -0.00192, 0.0015, 0.0171, 0.00078, 0.00078, 0.00044)
     egg(pivot, 0xc8d4e9, 0.00245, -0.00163, 0.01699, 0.00029)
     for (const obj of pivot.children) obj.userData.keep = true
     sockets.push(pivot)
   }
-  const teeth = egg(g, 0xe1d5bd, 0, -lip[d.skin] - 0.003, lipZ[d.skin] - 0.004, 0.02, 0.005, 0.0038)
+  const teeth = egg(g, enamelFinish(), 0, -lip[d.skin] - 0.003, lipZ[d.skin] - 0.004, 0.02, 0.005, 0.0038)
   const cavity = egg(g, 0x220d13, 0, -lip[d.skin] - 0.007, lipZ[d.skin] - 0.007, 0.024, 0.012, 0.005)
   teeth.userData.keep = cavity.userData.keep = true
-  face.userData.animate = (t, amount, clock, speech, focus = 0) => {
+  face.userData.animate = (t, amount, clock, speech, focus = 0, acting = null) => {
     const offset = clock + 0.567 * d.id
     const beat = ((offset % 3.43) + 3.43) % 3.43
-    const blink =
-      clock < 1 ? 0 : smooth(1 - abs(beat - (1.63 + 0.19 * sin(0.49 * clock + d.id))) / 0.108)
+    const blink = acting?.blink ?? (clock < 1 ? 0 : smooth(1 - abs(beat - (1.63 + 0.19 * sin(0.49 * clock + d.id))) / 0.108))
+    const lid = blink + (acting?.lid || 0)
     const jaw = speech?.[0] ?? amount,
       variant = faceVariant(d)
     teeth.position.z = lipZ[d.skin] - 0.005 + variant * 0.0041
@@ -290,8 +315,9 @@ function eyes(g, d, face) {
     cavity.scale.x =
       0.022 * (1 - 0.21 * face.morphTargetInfluences[3] + 0.13 * face.morphTargetInfluences[4])
     teeth.position.y = -lip[d.skin] - 0.0028 - 0.0017 * jaw + 0.0029 * variant
-    face.morphTargetInfluences[1] = blink
-    face.morphTargetInfluences[2] = 0.26 + 0.37 * (0.5 + 0.5 * sin(t * 1.618 + d.id))
+    face.morphTargetInfluences[6] = acting?.brow || 0
+    face.morphTargetInfluences[1] = lid
+    face.morphTargetInfluences[2] = sat(0.26 + 0.37 * (0.5 + 0.5 * sin(t * 1.618 + d.id)) + (acting?.smile || 0))
     teeth.visible = cavity.visible = jaw > 0.089
     // Brief fixations and a quick saccade as the gaze shifts between crowd sections.
     const tick = offset * 0.81
@@ -299,9 +325,9 @@ function eyes(g, d, face) {
     const turn = smooth((tick - stop) * 13)
     const target = (1 - turn) * sin(stop * 7.719) + turn * sin((stop + 1) * 7.719)
     for (let eye of sockets) {
-      eye.rotation.y = focus + 0.085 * target + 0.026 * sin(offset * 1.2)
-      eye.rotation.x = 0.034 * sin(offset * 0.81)
-      eye.scale.y = 0.956 - 0.805 * blink
+      eye.rotation.y = focus + (acting ? acting.gazeX : 0.085 * target) + 0.018 * sin(offset * 1.2)
+      eye.rotation.x = acting?.gazeY ?? (0.034 * sin(offset * 0.81))
+      eye.scale.y = 0.956 - 0.805 * lid
     }
   }
 }
@@ -318,18 +344,27 @@ function secondaryHair(mat, swing, locks = false) {
       ? 'curlTip*curlTip*.27'
       : 'smoothstep(.012,.29,.053-position.y)+.21*smoothstep(.16,.31,-position.z)'
     s.vertexShader =
-      'uniform vec3 swing;' +
+      'uniform vec3 swing; varying vec3 lockPosition;' +
       (locks ? 'attribute float curlTip;' : '') +
       '\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
-      float loose=${amount};
+      lockPosition=position; float loose=${amount};
       float edge=sin(position.x*39.+position.z*32.);
       transformed+=vec3(swing.x*(1.+.16*edge),swing.y*.54+abs(swing.x)*.26,swing.z*.73-.22*abs(swing.x))*loose;
     `,
       )
+    // Directional satin glints follow the same moving locks, not screen coordinates.
+    s.fragmentShader='varying vec3 lockPosition;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+      float arcDir=lockPosition.x+.26*lockPosition.y+.16*sin(12.*lockPosition.z)*lockPosition.y;
+      float strandBand=.5+.5*cos(427.*arcDir+2.8*sin(45.*lockPosition.y));
+      float hairLOD=1.-smoothstep(.0012,.0055,fwidth(arcDir));
+      roughnessFactor=clamp(roughnessFactor+.068-(.11+.12*hairLOD)*strandBand,.33,.93);`).replace('#include <opaque_fragment>',`
+      float hairRim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.6);
+      outgoingLight+=diffuseColor.rgb*(.095+.22*strandBand)*hairRim;
+      #include <opaque_fragment>`)
   }
 }
 function curls(g, d, swing) {
@@ -570,6 +605,8 @@ function hairstyle(g, d, swing) {
   }
   secondaryHair(mat, swing)
   const cut = mesh(g, item.g, mat)
+  const flyaways = looseFibers(cut,d)
+  if (flyaways) secondaryHair(flyaways.material,swing)
   let volume = d.volume || 1
   cut.scale.set(1.038 * volume, 1.029 * volume, 1.046)
   cut.position.set(0, -0.0003, 0.004)
@@ -752,6 +789,7 @@ export function head(p, d) {
   face.userData.hairSwing = V()
   hairstyle(g, d, face.userData.hairSwing)
   if (d.cap || d.beanie) headwear(g, d)
+  if (d.id !== 16) inEar(g,d)
   const lenses = group(g)
   shades(lenses, { ...d, shade: d.shade || 1 + (d.id % 2) })
   lenses.traverse((o) => (o.userData.keep = true))

@@ -2,6 +2,7 @@ import { artists, dancers, announcer } from './artists.js'
 import { head, complexion, bust } from './faces.js'
 export { loadFaces } from './faces.js'
 import { dress } from './wardrobe.js'
+import { dialFinish, micCollar } from './tour-detail.js'
 import * as T from 'three'
 import {
   V,
@@ -123,7 +124,7 @@ function neckChain(p, metallic, y, sz, lead) {
 // Woven wire windscreen. Use spherical UVs so the lattice follows the
 // capsule and fades smoothly to gunmetal outside of the close-up shots.
 function microphone(p, d) {
-  const mic = group(p, 0, -0.014, 0.044)
+  const mic = group(p, 0, -.0055, .09)
   const alloy = d.id % 2 ? ice : gold
   const handle = d === announcer ? gold : metal(0x353642)
   const grip = metal(0x191925)
@@ -150,6 +151,7 @@ function microphone(p, d) {
    `,
       )
   }
+  micCollar(mic,alloy,d.accent)
   const head = mesh(mic, new T.SphereGeometry(1, 36, 24), grille, 0.128, -0.021, 0)
   head.rotation.z = PI / 2
   head.scale.set(0.038, 0.043, 0.038)
@@ -171,71 +173,13 @@ function microphone(p, d) {
     for (let k = 0; k < 3; k++)
       box(mic, accent, 0.047 + 0.004 * k, -0.021, side * 0.0207, 0.002, 0.014 - 0.002 * k, 0.001)
   }
+  pinProp(p,mic)
 }
-function hand(p, d, holding) {
-  const skin = complexion(d)
-  egg(p, skin, 0, 0, 0, 0.042, 0.048, 0.032)
-  egg(p, skin, 0, 0.025, 0, 0.038, 0.046, 0.033)
-  for (let j = 0; j < 4; j++) {
-    const x = (j - 1.5) * 0.019
-    if (holding)
-      tube(
-        p,
-        skin,
-        [
-          [x, -0.014, 0.003],
-          [x, -0.047, 0.018],
-          [x, -0.057, 0.055],
-          [x, -0.031, 0.075],
-        ],
-        0.0093,
-        10,
-      )
-    else {
-      const end = [x * 1.29, -0.107 + 0.009 * Math.abs(j - 1), 0.036 + 0.004 * j]
-      tube(p, skin, [[x, -0.014, 0.003], [x, -0.05, 0.001], [x * 1.16, -0.082, 0.016], end], 0.0105, 8)
-      egg(p, skin, ...end, 0.0105)
-    }
-  }
-  tube(
-    p,
-    skin,
-    holding
-      ? [
-          [-0.033, 0.017, 0],
-          [-0.05, 0.006, 0.031],
-          [-0.041, -0.016, 0.067],
-          [-0.019, -0.034, 0.075],
-        ]
-      : [
-          [-0.033, 0.017, 0],
-          [-0.05, 0.006, 0.018],
-          [-0.061, -0.043, 0.031],
-        ],
-    0.014,
-  )
-  if (holding) {
-    // The finger pads wrap around the shaft. Round the last phalanges and
-    // inset a nail into the thumb so it reads correctly in a tight shot.
-    for (let j = 0; j < 4; j++) {
-      const x = (j - 1.5) * 0.019
-      egg(p, skin, x, -0.031, 0.075, 0.0094, 0.0095, 0.0091)
-      egg(p, skin, x, -0.049, 0.027, 0.0104, 0.0114, 0.013)
-    }
-    egg(p, skin, -0.019, -0.034, 0.075, 0.0144, 0.013, 0.014)
-    egg(p, skin, -0.046, -0.012, 0.061, 0.015, 0.014, 0.015)
-    egg(
-      p,
-      skin.clone().lerp(new T.Color(0xbd8878), 0.32),
-      -0.023,
-      -0.029,
-      0.086,
-      0.0098,
-      0.0066,
-      0.003,
-    ).rotation.z = -0.52
-    microphone(p, d)
-  }
+// The costume's full, UV-textured hand supplies the fingers; keep only the prop here.
+function pinProp(p,object) {
+  bake(object)
+  object.traverse(c=>{if(c.isMesh)c.userData.keep=true})
+  p.userData.prop=object
 }
 // The MC has a gold broadcast mic, isolated monitor headphones and a branded cue card.
 function boothKit(neck, torso, palm) {
@@ -282,40 +226,11 @@ function boothKit(neck, torso, palm) {
     g.font = '125px Anton'
     g.fillText('CYPHER', 256, 220)
   })
-  const skin = complexion(announcer)
-  // Palm and curled fingers support the back, thumb wraps across the lower rim.
-  egg(palm, skin, 0, 0.006, 0, 0.045, 0.05, 0.035)
-  for (let j = -1.5; j < 2; j++) {
-    const x = j * 0.019
-    tube(
-      palm,
-      skin,
-      [
-        [x, 0, 0.007],
-        [x, 0.042, 0.014],
-        [x, 0.081 - 0.003 * j, 0.027],
-        [x, 0.088 - 0.004 * j, 0.037],
-      ],
-      0.0094,
-      9,
-    )
-  }
-  tube(
-    palm,
-    skin,
-    [
-      [-0.028, 0.007, 0.018],
-      [-0.047, 0.021, 0.039],
-      [-0.037, 0.054, 0.064],
-      [-0.018, 0.079, 0.068],
-    ],
-    0.014,
-    10,
-  )
   const card = group(palm, -0.051, 0.104, 0.052)
   box(card, black, 0, 0, 0, 0.246, 0.141, 0.007)
   sheet(card, basic(0xffffff, { map: ink }), 0, 0, 0.0043, 0.245, 0.14)
   for (let i = 0; i < 4; i++) box(card, 0xcfcfdc, 0, 0.039 - 0.023 * i, -0.004, 0.166, 0.004, 0.001)
+  pinProp(palm,card)
 }
 export function trophy(scene) {
   const cup = group(scene)
@@ -400,7 +315,7 @@ export function person(parent, i, lead = false) {
   }
   const limbs = [-1, 1].map((s) => {
     let [thigh, shin, foot, upper, lower, palm] = Array.from({ length: 6 }, () => group(root))
-    if (lead && s < 0) hand(palm, d, true)
+    if (lead && s < 0) microphone(palm, d)
     if (!lead) {
       const accent = i < 3 ? gold : ice
       cyl(lower, coal, 0, -0.259, 0, 0.039, 0.041, 0.036, 23)
@@ -437,6 +352,7 @@ export function person(parent, i, lead = false) {
       if (s === 1) {
         const watch = group(lower, 0.038, -0.273, 0)
         watch.rotation.z = -PI * 0.5
+        dialFinish(watch,alloy,d.accent)
         cyl(watch, alloy, 0, 0, 0, 0.021, 0.011, 0.021, 24)
         cyl(watch, 0x1a1c2a, 0, 0.006, 0, 0.017, 0.002, 0.017, 24)
         for (let j = 0; j < 12; j++) {
@@ -446,9 +362,11 @@ export function person(parent, i, lead = false) {
         rod(watch, ice, [0, 0.008, 0], [0.003, 0.008, 0.01], 0.00087)
         rod(watch, ice, [0, 0.008, 0], [-0.012, 0.008, -0.006], 0.00083)
       } else {
-        egg(lower, skin, 0, -0.296, 0, 0.035, 0.034, 0.032)
-        for (let j of [-1, 1])
-          torus(palm, alloy, j * 0.022, -0.043, 0.015, 0.0116, 0.0022, 17).rotation.y = PI / 2
+        palm.userData.rings=[0,1].map(()=>{
+          const r=torus(palm,alloy,0,0,0,.0092,.0015,20)
+          r.userData.keep=true
+          return r
+        })
       }
     }
     for (const p of [thigh, shin, foot, upper, lower, palm]) bake(p)

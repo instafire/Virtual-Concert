@@ -1,4 +1,5 @@
 import { artists } from './artists.js'
+import { screenTop, screenWidth } from './video-frame.js'
 import { genres, accents } from './genres.js'
 import * as T from 'three'
 import { canvas, TAU, rng, sheet, mesh, group, PI, box, bake } from './parts.js'
@@ -121,11 +122,12 @@ void main(){
  
      c=mix(c,words.rgb*(1.04+.11*pulse),words.a);
    }else if(stream>.5) {
-     vec2 d=abs(uv-vec2(.5,.608));
-     float r=max(d.x-.2872,d.y-.377);
-     c=c*.24+(.26+.4*pulse)*tint*exp(-max(r,0.)*27.);
-     c*=smoothstep(-.01,.0,r);
-     c+=tint*step(.022,r)*(.1+.14*sin(uv.y*98.+t*2.))*smoothstep(.24,.48,d.x);
+     // LED strips below the native video, also visible in the floor reflection.
+     float lane=floor(uv.x*112.);
+     float amp=.06+.10*pow(.5+.5*sin(lane*.43+t*2.8),2.)+.053*pulse;
+     float bars=step(uv.y,amp)*step(.16,fract(uv.x*112.))*step(.19,fract(uv.y*91.));
+     c=tint*(.014+.033*pulse+bars*(.33+.48*pulse));
+     c+=tint*(.24+.44*pulse)*exp(-abs(uv.y-.192)*142.);
    }else
    if(live>.5){
      vec2 q=uv-vec2(side,.0);
@@ -475,19 +477,19 @@ export async function videoWall(scene, data) {
     0,
     3.206,
     -4.41,
-    11.28,
+    screenWidth,
     4.83,
   )
   const sideMat = new T.ShaderMaterial({
     vertexShader: vs,
     uniforms,
     fragmentShader: `varying vec2 v;
-  uniform float t, pulse;uniform vec3 tint;uniform sampler2D title;
+  uniform float t, pulse, stream;uniform vec3 tint;uniform sampler2D title;
   void main(){
    vec2 uv=v;
    float y=uv.y-.1*abs(uv.x-.5)+.105*t;
    vec3 photo=texture2D(title,vec2(.019+uv.x*.106+.01*sin(t),uv.y)).rgb;
-   vec3 c=photo*.66+tint*.055;
+   vec3 c=photo*.66*(1.-stream)+tint*.055;
    c+=tint*step(.875,fract(y*3.))*(.19+.66*pulse);
    c+=vec3(.76,.69,.52)*step(.975,fract(y*3.));
    c*=.81+.19*sin(v.y*510.);
@@ -517,6 +519,9 @@ export async function videoWall(scene, data) {
     const line = side && track >= 0 && ![7, 43, 47].includes(index) ? data.lyrics[track][index] : null
     if (line) printLine(line, side)
     u.stream.value = stream ? 1 : 0
+    const height = stream ? screenTop - 0.791 : 4.83
+    wall.scale.y = height / 4.83
+    wall.position.y = 0.791 + height / 2
     u.live.value = feed ? (line ? 2 : 1) : 0
     u.feed.value = feed || city
     u.side.value = line ? side : 0

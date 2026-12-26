@@ -1,4 +1,6 @@
+import { balconyLife } from './balcony-life.js'
 import * as T from 'three'
+import {tierTrim,packPlates} from './venue-detail.js'
 import { group, box, bake, basic, metal, glow, rng, rod, glowMap, TAU } from './parts.js'
 // Rings of raked seating beyond the standing pit, a suspended balcony and FOH bridge.
 export function hall(scene) {
@@ -33,6 +35,7 @@ export function hall(scene) {
       let y = tier ? 2.83 : -1.64
       let z = tier ? 0.54 : -1.52
       let w = tier ? 1.61 : 1.323
+      tierTrim(q,j,tier,y,z,w)
       box(q, black, 0, y - 0.335, z + 1.915, w * 1.36, 0.64, 3.84)
       box(q, 0x242531, 0, y - 0.39, z - 0.035, w, 0.42, 0.12)
       for (let d of [0, 1]) {
@@ -95,6 +98,7 @@ export function hall(scene) {
     box(p, black, 0, y, z, 27, 0.125, 0.257)
     for (let k = -5; k <= 5; k++) box(p, metallic, k * 2, y + 0.3, z, 0.112, 0.691, 0.088)
   }
+  packPlates(p)
   bake(p)
   // Lower-cost instancing for the rear tiers.
   const m = new T.Object3D(),
@@ -148,6 +152,7 @@ export function hall(scene) {
     arms.setMatrixAt(i, m.matrix)
     arms.setColorAt(i, c)
   })
+  const balcony=balconyLife(seeds,body,heads,arms)
   scene.add(body, heads, arms, legs)
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(leds, 3))
@@ -165,7 +170,8 @@ export function hall(scene) {
   void main(){vec4 c=texture2D(sprite,gl_PointCoord);gl_FragColor=vec4(vec3(.68,.81,1.)*(1.+2.7*f),c.a);}`,
   })
   scene.add(new T.Points(g, spark))
-  return (t, pulse, color) => {
+  return (t, pulse, color, level) => {
+    balcony(t,level)
     spark.uniforms.t.value = t
     for (let i = 0; i < spots.length; i++) {
       spots[i].material.color.copy(color).addScalar(0.273)

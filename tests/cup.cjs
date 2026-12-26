@@ -26,7 +26,7 @@ const { chromium } = require('playwright-core'),
     page.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text().slice(0, 400))
     })
-    await page.goto(require('url').pathToFileURL(path.resolve('Cypher.html')).href)
+    await page.goto(process.env.APPURL || require('url').pathToFileURL(path.resolve('Cypher.html')).href)
     await page.waitForSelector('body[data-ready]', { timeout: 30000, state: 'attached' })
     const click = (n, i) =>
       page.click('[data-id="' + n + '"]' + (i !== undefined ? '[data-number="' + i + '"]' : ''))
@@ -68,6 +68,12 @@ const { chromium } = require('playwright-core'),
         await key('p')
       }
       await page.waitForSelector('#hit', { timeout: 20000 })
+      if (i === 0 && process.env.GAIT_SNAPS) {
+        for (const n of [1, 2, 3]) {
+          await delay(150)
+          await page.screenshot({path:path.join(process.env.GAIT_SNAPS,'mc-step-'+n+'.jpg'),quality:88})
+        }
+      }
       const expected = i === 2 ? winners : players.slice(i * 2, i * 2 + 2)
       const actual = await page
         .locator('#pads button')

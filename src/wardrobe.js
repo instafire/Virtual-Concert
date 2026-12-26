@@ -2,6 +2,8 @@ import { bodyMaterial } from './faces.js'
 import * as T from 'three'
 import { V, canvas } from './parts.js'
 import { handShapes } from './hands.js'
+import {gripProfile,poseDigits,assignHandWeights,morphNormals,handBind,applyHandBone,propSocket,contactPath} from './prop-grip.js'
+import { embroidery, shoeFinish } from './tour-detail.js'
 let models, shoes
 const footwear = {}
 const loader = new T.TextureLoader()
@@ -58,6 +60,20 @@ function hands(rig) {
   }
   return handShapes(geo, rig.joints[2], false)
 }
+function heldArms(rig,mc,profile) {
+  const geo=geometry(rig.arms)
+  assignHandWeights(geo,rig)
+  poseDigits(geo.attributes.position,profile,-1,'mic')
+  if(mc)poseDigits(geo.attributes.position,profile,1,'card')
+  geo.computeVertexNormals()
+  if(!mc){
+    handShapes(geo,rig.joints[2],true)
+    const award=geo.attributes.position.clone()
+    poseDigits(award,profile,1,'cup')
+    geo.morphAttributes.position.push(award);geo.morphAttributes.normal.push(morphNormals(geo,award))
+  }
+  return geo
+}
 export async function loadWardrobe(data) {
   shoes = await texture(data.shoe, true)
   await Promise.all(
@@ -83,7 +99,9 @@ export async function loadWardrobe(data) {
         a[j + 1] = p.y
         a[j + 2] = p.z
       }
+      const profile=gripProfile(rig.joints[2])
       return {
+        profile, micBind:handBind(profile,'mic',-1),cardBind:handBind(profile,'card',1),cupBind:handBind(profile,'cup',1),
         joints: rig.joints.map((v) => V(...v)),
         albedo,
         bump,
@@ -92,8 +110,8 @@ export async function loadWardrobe(data) {
         jeans: rig.name === 'female_casualsuit01' ? geometry(rig.outfit, false, 0, 0) : null,
         shoes: geometry(rig.boots),
         arms: hands(rig),
-        booth: i === 5 ? geometry(rig.arms, 2, rig.joints[2][2] + 0.019) : null,
-        grip: handShapes(geometry(rig.arms, true, rig.joints[2][2] + 0.036), rig.joints[2], true),
+        booth: i === 5 ? heldArms(rig,true,profile) : null,
+        grip: heldArms(rig,false,profile),
         waist: rig.waist ? geometry(rig.waist) : null,
       }
     }),
@@ -197,6 +215,7 @@ function garmentMaterial(model, person, fit) {
       momentum: (m.userData.sway = { value: V() }),
       company: { value: person.dancer || 0 },
       printInk: { value: art },
+      tourPatch: { value: embroidery(person) },
       cut: { value: style },
       gain: { value: [5.74, 1.6, 2.05, 2.1, 4, 3.6, 2.3, 3.23, 3.7, 2.31][style] },
     })
@@ -215,7 +234,7 @@ function garmentMaterial(model, person, fit) {
            `,
       )
     s.fragmentShader =
-      'varying float clothPanel;varying vec3 textile;uniform vec3 jacket,denim,piping;uniform float gain,cut,company;uniform sampler2D printInk;\n' +
+      'varying float clothPanel;varying vec3 textile;uniform vec3 jacket,denim,piping;uniform float gain,cut,company;uniform sampler2D printInk,tourPatch;\n' +
       s.fragmentShader.replace(
         '#include <map_fragment>',
         `
@@ -295,6 +314,21 @@ function garmentMaterial(model, person, fit) {
   if(cut==2.)uvMark=vec2(textile.x/.266,(y-.343)/.139);
   vec4 ink=texture2D(printInk,clamp(uvMark+.5,0.,1.));
   cotton=mix(cotton,ink.rgb*piping*(.34+.61*lightness),ink.a*smoothstep(.04,.096,z)*step(max(abs(uvMark.x),abs(uvMark.y)),.5));
+  // A stitched tour insignia on the opposite chest, seated in the existing cloth.
+  vec2 badgeUV=(textile.xy-vec2(-.103,.278))/vec2(.082,.089)+.5;
+  vec4 badge=texture2D(tourPatch,clamp(badgeUV,0.,1.));
+  float facing=smoothstep(.045,.099,z)*step(max(abs(badgeUV.x-.5),abs(badgeUV.y-.5)),.5);
+  vec3 threadBase=mix(jacket*.29+vec3(.010),piping*(.49+.34*lightness)+vec3(.06),badge.r);
+  cotton=mix(cotton,threadBase,badge.a*facing*.95);
+  // Individual double-needle bends catch light on trouser pockets and shoulders.
+  float pocketDepth=y+.385*(x-.105)+.040;
+  float pocketSpan=smoothstep(.065,.088,x)*(1.-smoothstep(.173,.186,x))*smoothstep(.026,.086,z);
+  float pocketRidge=1.-smoothstep(.0015,.0038+seamAA,abs(abs(pocketDepth)-.0047));
+  float stitches=.53+.47*smoothstep(-.5,.3,sin(785.*x+272.*y));
+  jeans=mix(jeans,jeans*1.22+piping*.075,pocketSpan*pocketRidge*stitches);
+  float yoke=y-(.383-.32*(x-.14));
+  float shoulderSeam=(1.-smoothstep(.0016,.0036+seamAA,abs(abs(yoke)-.005)))*smoothstep(.14,.2,x)*(1.-smoothstep(.275,.32,x));
+  cotton=mix(cotton,cotton*.66+piping*.12,shoulderSeam*(.65+.35*stitches));
   vec3 h=fract(floor(textile*1300.)*vec3(.1031,.103,.0973));h+=dot(h,h.yxz+33.33);
   float grain=fract((h.x+h.y)*h.z)-.5;
   float weave=sin(y*1840.+x*1570.+z*1970.)*cos(y*2190.-x*2000.);
@@ -303,10 +337,19 @@ function garmentMaterial(model, person, fit) {
   `,
       )
   }
+  const dyePass=m.onBeforeCompile
+  m.onBeforeCompile=(s,r)=>{
+    dyePass.call(m,s,r)
+    s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+      // Raised satin thread, matte patch borders and softer denim have different highlights.
+      float raised=badge.a*facing*topMask;
+      float worn=stitches*pocketRidge*pocketSpan*(1.-topMask);
+      roughnessFactor=clamp(roughnessFactor+raised*(.16-.23*badge.r)-.105*worn+.05*(.5-weave)*attenuation,.28,.94);`)
+  }
   return m
 }
 export function dress(root, torso, limbs, d, i, lead, skin) {
-  const bones = Array.from({ length: lead ? 11 : 13 }, () => {
+  const bones = Array.from({ length: 13 }, () => {
     const bone = new T.Bone()
     bone.matrixAutoUpdate = false
     root.add(bone)
@@ -339,18 +382,18 @@ export function dress(root, torso, limbs, d, i, lead, skin) {
     const shoe = custom ? custom.meshes[[2, 3, 8, 9].includes(style) ? 1 : 0] : model.shoes
     bind(
       shoe,
-      new T.MeshStandardMaterial({
+      shoeFinish(new T.MeshStandardMaterial({
         map: custom?.map || shoes,
         color: lead ? 0xffffff : 0xe7e6eb,
         roughness: shoeId === 4 ? 0.31 : shoeId === 3 ? 0.46 : 0.66,
         side: T.DoubleSide,
-      }),
+      })),
     )
     if (style === 8) bind(models[3].jeans, garmentMaterial(models[3], d, fit))
     const hands = bind(d.id === 16 && lead ? model.booth : lead ? model.grip : model.arms, skinMat)
     if (model.waist) bind(model.waist, skinMat)
     const rest = limbs.map((l) => model.joints.map((p) => V(l.s * p.x, p.y, p.z)))
-    return { group, rest, hands }
+    return { group, rest, hands,model }
   }
   return (fit = 0, colors) => {
     if (!lead) fit = 0
@@ -360,6 +403,19 @@ export function dress(root, torso, limbs, d, i, lead, skin) {
       sets[fit].group.visible = true
       current = fit
       root.userData.accessories(fit)
+      if(lead){
+        const profile=sets[fit].model.profile
+        const hand=limbs[0].palm,prop=hand.userData.prop
+        hand.userData.socket=propSocket(profile,'mic')
+        if(prop)prop.position.copy(hand.userData.socket).y+=.021
+        for(const [j,ring] of (hand.userData.rings||[]).entries()){
+          const n=j+2,t=.23,p=contactPath(profile,'mic',n,t)
+          ring.position.copy(p);ring.quaternion.setFromUnitVectors(V(0,0,1),contactPath(profile,'mic',n,t+.013).sub(p).normalize())
+        }
+        const other=limbs[1].palm
+        if(d.id===16&&other.userData.prop)other.userData.prop.position.copy(propSocket(profile,'card'))
+        other.userData.cupSocket=propSocket(profile,'cup')
+      }
     }
     const outfit = sets[current]
     if (colors && outfit.colors !== colors) {
@@ -376,10 +432,12 @@ export function dress(root, torso, limbs, d, i, lead, skin) {
       for (const obj of outfit.group.children) {
         obj.material.userData.sway?.value.copy(root.userData.fabricSwing)
       }
-    const { rest, hands } = outfit
+    const { rest, hands,model } = outfit
+    const trophy=lead && !!root.userData.holdCup && d.id!==16
     if (hands.morphTargetInfluences && root.userData.gesture) {
-      for (let j = 0; j < 3; j++) hands.morphTargetInfluences[j] = root.userData.gesture[j]
+      for (let j = 0; j < 3; j++) hands.morphTargetInfluences[j] = trophy?0:root.userData.gesture[j]
     }
+    if(lead && hands.morphTargetInfluences?.length===4)hands.morphTargetInfluences[3]=trophy?1:0
     torso.updateMatrix()
     bones[0].matrix.copy(torso.matrix)
     bones[0].matrixWorldNeedsUpdate = true
@@ -391,7 +449,15 @@ export function dress(root, torso, limbs, d, i, lead, skin) {
       alignBone(bones[id + 1], e, w, l.lower.position, l.palm.position)
       alignBone(bones[id + 2], h, k, l.thigh.position, l.shin.position)
       alignBone(bones[id + 3], k, f, l.shin.position, l.foot.position)
-      if (!lead) {
+      if(lead){
+        const bone=bones[11+j]
+        if(j===0 || d.id===16 || trophy){
+          const q=j===0?model.micBind:d.id===16?model.cardBind:model.cupBind
+          applyHandBone(bone,q,l.palm.position,l.palm.quaternion,w)
+        }else{
+          bone.matrix.copy(bones[id+1].matrix);bone.matrixWorldNeedsUpdate=true
+        }
+      }else {
         const hand = bones[11 + j]
         const axis = w.clone().sub(e).normalize()
         const dir = l.palm.position.clone().sub(l.lower.position).normalize()

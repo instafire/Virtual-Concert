@@ -1,0 +1,60 @@
+const {chromium}=require('playwright-core'), assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path')
+;(async()=>{
+ const url=process.env.APPURL;assert(url,'Set APPURL to the packaged localhost test server')
+ const b=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu','--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding','--autoplay-policy=no-user-gesture-required']})
+ const faults=[]
+ const watch=p=>{p.on('pageerror',e=>faults.push(e.message));p.on('console',m=>{if(m.type()==='error')faults.push(m.text().slice(0,300))})}
+ const open=async p=>{watch(p);await p.goto(url);await p.waitForSelector('body[data-ready]',{state:'attached',timeout:90000});assert((await p.title()).includes('11.0.6'));await p.keyboard.press('b');await p.click('[data-lab=routine]')}
+ const read=p=>p.evaluate(()=>localStorage.getItem('cypher.choreo.v1'))
+ const lab=(p,a,v)=>p.locator('[data-lab="'+a+'"]'+(v===undefined?'':'[data-v="'+v+'"]')).click()
+ const st=async(p,n)=>{if(process.env.SNAPDIR)await p.screenshot({path:path.join(process.env.SNAPDIR,n+'.jpg'),quality:89})}
+ const names=p=>p.locator('.cueJump b').allTextContents()
+ const file=(p,data)=>p.locator('#routineFile').setInputFiles({name:'show.json',mimeType:'application/json',buffer:Buffer.from(data)})
+ try{
+   const p=await b.newPage({viewport:{width:1180,height:750},acceptDownloads:true})
+   await open(p)
+   const roster=await names(p)
+   await p.selectOption('[data-fx="0"]','1');await p.selectOption('[data-fx="3"]','2')
+   const saved=await read(p)
+   await lab(p,'audition',2);await p.waitForFunction((n)=>document.querySelector('#playStep').textContent===n,roster[2])
+   assert.equal(await p.locator('#nextMove').textContent(),roster[3])
+   assert.match(await p.locator('#cueHint').textContent(),/Confetti/)
+   assert.deepEqual(await p.evaluate(()=>[player.currentTime,player.paused]),[0,true])
+   assert.equal(await read(p),saved)
+   await lab(p,'audition',roster.length-1)
+   await p.waitForFunction(()=>document.querySelector('#cueHint').textContent.includes('Loop to Cue 1'))
+   assert.match(await p.locator('#cueHint').textContent(),/Sparks/)
+   await lab(p,'map')
+   await p.waitForFunction(()=>document.getElementById('crewPlot').getContext('2d').getImageData(4,4,1,1).data[3]===255)
+   await p.locator('.cueDeck').scrollIntoViewIfNeeded();await p.locator('#drawer').evaluate(d=>d.scrollTop=0)
+   await st(p,'rehearsal-desk')
+   // Capture a portable file made by the real download action, then open it in
+   // a fresh browser profile, not the source profile's local storage.
+   const promise=p.waitForEvent('download');await lab(p,'export');const download=await promise
+   const json=fs.readFileSync(await download.path(),'utf8'), doc=JSON.parse(json)
+   assert.deepEqual(doc.cues.map(c=>c.name),roster);assert.equal(doc.cues[3].fx,2)
+   await p.close()
+   const q=await b.newPage({viewport:{width:390,height:844}});await open(q)
+   assert.equal(await read(q),null)
+   const small={...doc,cues:[doc.cues[3],doc.cues[5],doc.cues[0]],beatsPerMove:4}
+   const text=JSON.stringify(small)
+   await file(q,text);await q.waitForSelector('#routineReview:not([hidden])')
+   assert.equal(await read(q),null);assert.deepEqual(await names(q),roster)
+   await lab(q,'cancel');assert.equal(await read(q),null)
+   await file(q,'{bad');await q.waitForFunction(()=>document.getElementById('routineMessage').textContent.includes('not valid JSON'));assert.equal(await read(q),null)
+   await file(q,json);await q.waitForSelector('#routineReview:not([hidden])');await lab(q,'apply')
+   const restored=JSON.parse(await read(q));assert.deepEqual(restored.moves,doc.cues.map(c=>c.id));assert.deepEqual(restored.fx,doc.cues.map(c=>c.fx))
+   await file(q,text);await q.waitForSelector('#routineReview:not([hidden])')
+   await st(q,'import-review');await lab(q,'apply');assert.equal((await names(q)).length,3)
+   await lab(q,'undo');assert.deepEqual(JSON.parse(await read(q)),restored)
+   await file(q,text);await q.waitForSelector('#routineReview:not([hidden])');await lab(q,'apply')
+   await q.reload();await q.waitForSelector('body[data-ready]',{state:'attached',timeout:90000});await q.keyboard.press('b');await lab(q,'routine')
+   assert.deepEqual(await names(q),small.cues.map(c=>c.name));assert.equal(await q.inputValue('#lengthBar'),'0')
+   await lab(q,'audition',2);await q.waitForFunction(()=>document.querySelector('#cueHint').textContent.includes('Loop to Cue 1'))
+   const fit=await q.evaluate(()=>{const d=document.querySelector('#drawer'),t=document.querySelector('.cueDeck');return {overflow:d.scrollWidth-d.clientWidth,card:t.scrollWidth-t.clientWidth}})
+   assert(fit.overflow<=2&&fit.card<=2,JSON.stringify(fit))
+   await lab(q,'play');await q.waitForFunction(()=>document.querySelector('.cueJump').disabled);assert.equal(await q.evaluate(()=>player.paused),false);await lab(q,'play')
+   assert.deepEqual(faults,[])
+   console.log('PASS packaged cue audition and loop, correct next FX, audio untouched, live formation map, portable download, preview/cancel/reject/apply/undo, reload, 390 px layout and playback interlock.')
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

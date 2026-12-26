@@ -1,3 +1,4 @@
+import { packRoutine, readRoutine, nextCue, maxRoutineFile } from './routine-file.js'
 import { indices, tracks, tempos, accents, genreOf } from './genres.js'
 import { move, steps, styles, formations, routineID, mod } from './steps.js'
 import { cue, rhythms, matches } from './score.js'
@@ -99,7 +100,12 @@ export function danceStudio(s, drawer, heading, icon, notify, describe, now, pau
     last = 0,
     lastTick = -1,
     taps = [],
-    demo = null
+    demo = null,
+    audition = null,
+    pendingFile = null,
+    fileNotice = '',
+    mapOpen = false,
+    readToken = 0
   let current = 0,
     lastCue = null,
     history = [],
@@ -161,8 +167,10 @@ export function danceStudio(s, drawer, heading, icon, notify, describe, now, pau
   const persist = () => {
     try {
       localStorage.setItem(storage, JSON.stringify({ moves: s.routine, counts: s.counts, fx: effects }))
+      return true
     } catch {
       notify('Saved in this tab only')
+      return false
     }
   }
   const live = () => !drawer.hidden && drawer.classList.contains('studio')
@@ -182,6 +190,7 @@ export function danceStudio(s, drawer, heading, icon, notify, describe, now, pau
       page = Math.floor(results().indexOf(k) / pageSize)
     }
     if (silent()) demo = null
+    audition = null
     if (live()) paint()
   }
   function cycle(n) {
@@ -210,6 +219,7 @@ export function danceStudio(s, drawer, heading, icon, notify, describe, now, pau
   function paint() {
     const track = tab === 6 ? 5 : tab
     const scroll = drawer.scrollTop
+    const listScroll = drawer.querySelector('.editor ol')?.scrollTop ?? 0
     drawer.className = 'studio'
     drawer.hidden = false
     const tabNames = styles
@@ -253,11 +263,11 @@ export function danceStudio(s, drawer, heading, icon, notify, describe, now, pau
     const seq = s.routine
       .map(
         (k, i) =>
-          '<li><span>' +
+          '<li><button class="cueJump" data-lab="audition" data-v="' + i + '" aria-label="Rehearse move ' + (i + 1) + ': ' + steps[k] + '"><span>' +
           (i + 1) +
           '</span><b>' +
           steps[k] +
-          '</b>' +
+          '</b></button>' +
           '<select aria-label="Effect on move ' +
           (i + 1) +
           '" data-fx="' +
@@ -304,6 +314,11 @@ export function danceStudio(s, drawer, heading, icon, notify, describe, now, pau
       '<div class="beatRail">' +
       Array.from({ length: s.set >= 0 ? 4 : s.counts }, () => '<i></i>').join('') +
       '</div></div>' +
+      '<div class="cueDeck"><canvas id="cueSketch" width="150" height="118" aria-hidden="true"></canvas>' +
+      '<div><small>UP NEXT</small><b id="nextMove"></b><span id="cueHint"></span></div><output id="cueBeats" aria-live="off" aria-label="Beats to next move"></output></div>' +
+      '<button class="mapToggle" data-lab="map" aria-expanded="' + mapOpen + '" aria-controls="blockingMap">Formation map ' + (mapOpen ? '▴' : '▾') + '</button>' +
+      '<div id="blockingMap" ' + (mapOpen ? '' : 'hidden') + '><canvas width="720" height="252" id="crewPlot" aria-label="Live overhead stage view: lead and six dancers. Short lines show facing direction."></canvas>' +
+      '<small>L Lead · 1 Dash · 2 Lumi · 3 Knell · 4 Rin · 5 Ace · 6 Skye</small></div>' +
       '<div class="studioTabs"><button class="' +
       (!s.dance && s.set < 0 ? 'on' : '') +
       '" data-lab="free">' +
@@ -364,7 +379,11 @@ export function danceStudio(s, drawer, heading, icon, notify, describe, now, pau
           icon('RotateCcw') +
           'Undo</button></div><ol>' +
           seq +
-          '</ol><p>Use + to append a move. Each effect fires as its move starts. Your routine saves in this browser.</p></div>'
+          '</ol><p>While paused, select a move name to rehearse from that cue without moving the audio. Use + to add a move. Effects fire during playback.</p>' +
+          '<div class="fileActions"><button data-lab="export">Export routine</button><button data-lab="import">Import routine</button></div>' +
+          '<input hidden id="routineFile" type="file" accept=".json,application/json"><p class="fileHint">Saves in this browser. Export a file to take your moves, counts and effects with you.</p>' +
+          '<div id="routineReview" hidden><b>Review imported routine</b><p id="reviewDetails"></p><button data-lab="apply">Use this routine</button><button data-lab="cancel">Cancel</button></div>' +
+          '<div id="routineMessage" role="status"></div></div>'
         : '') +
       '<div class="studioOptions">' +
       field('formation', 'Formation', formations, s.formation) +
@@ -414,6 +433,34 @@ export function danceStudio(s, drawer, heading, icon, notify, describe, now, pau
         paint()
       }
     drawer.scrollTop = scroll
+    if (edit) {
+      drawer.querySelector('.editor ol').scrollTop = listScroll
+      const input = $('routineFile'), review = $('routineReview')
+      $('routineMessage').textContent = fileNotice
+      if (pendingFile) {
+        review.hidden = false
+        const r = pendingFile
+        $('reviewDetails').textContent = r.moves.length + ' moves · ' + r.counts + ' beats per move · ' + r.fx.filter(Boolean).length + ' effects. ' +
+          'Starts: ' + r.moves.slice(0, 3).map(k => steps[k]).join(' → ') + '. Your current routine stays until you apply. Undo is available afterward.'
+      }
+      input.onchange = async () => {
+        const file = input.files[0], token = ++readToken
+        if (!file) return
+        try {
+          if (file.size > maxRoutineFile) throw Error('This file is too large for a routine.')
+          const candidate = readRoutine(await file.text(), steps)
+          if (token !== readToken || !input.isConnected || !live()) return
+          pendingFile = candidate
+          fileNotice = ''
+        } catch (e) {
+          if (token !== readToken || !input.isConnected || !live()) return
+          pendingFile = null
+          fileNotice = e.message + ' Your current routine was not changed.'
+        }
+        paint()
+        drawer.querySelector(pendingFile ? '[data-lab=apply]' : '[data-lab=import]').focus()
+      }
+    }
     stamp = ''
     lastTick = -1
     last = -1
@@ -424,6 +471,47 @@ export function danceStudio(s, drawer, heading, icon, notify, describe, now, pau
     const action = b.dataset.lab,
       i = Number(b.dataset.v)
     if (e.detail) b.blur()
+    if (action === 'map') {
+      mapOpen = !mapOpen
+      b.setAttribute('aria-expanded',String(mapOpen))
+      b.textContent = 'Formation map ' + (mapOpen ? '▴' : '▾')
+      $('blockingMap').hidden = !mapOpen
+      return
+    }
+    if (action === 'export') {
+      const json = packRoutine(s.routine, s.counts, effects, steps)
+      const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'Cypher-Routine-' + s.routine.length + '-moves.json'
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 30000)
+      return
+    }
+    if (action === 'import') { $('routineFile').click(); return }
+    if (action === 'cancel' || action === 'apply') {
+      if (action === 'apply' && pendingFile) {
+        remember()
+        s.routine = [...pendingFile.moves]
+        s.counts = pendingFile.counts
+        effects = [...pendingFile.fx]
+        audition = demo = lastSlot = null
+        const saved = persist()
+        fileNotice = (saved ? 'Routine imported.' : 'Imported in this tab only; browser storage is unavailable.') + ' Undo restores your previous routine.'
+      } else fileNotice = 'Import canceled. Your current routine was not changed.'
+      pendingFile = null
+      paint()
+      drawer.querySelector(action === 'apply' ? '[data-lab=undo]' : '[data-lab=import]').focus()
+      return
+    }
+    if (action === 'audition') {
+      if (!paused()) { notify('Pause the track to rehearse a cue.'); return }
+      if (s.dance !== routineID) select(routineID)
+      audition = i
+      demo = null
+      drawer.querySelector('[data-lab=audition][data-v="'+i+'"]')?.focus({preventScroll:true})
+      return
+    }
     if (action === 'play') {
       $('playKind').textContent = ''
       document.querySelector('[data-id="play"]').click()
@@ -460,7 +548,7 @@ export function danceStudio(s, drawer, heading, icon, notify, describe, now, pau
       showSet(tab === 6 ? 5 : tab, action === 'show')
     }
     if (action === 'edit') edit = !edit
-    if (action === 'undo') undo()
+    if (action === 'undo') { undo(); audition = demo = null; fileNotice = 'Previous routine restored.' }
     if (action === 'arrange') {
       remember()
       s.routine = indices(tab)
@@ -541,8 +629,9 @@ export function danceStudio(s, drawer, heading, icon, notify, describe, now, pau
     const practice = silent()
     if (practice) {
       if (demo === null) demo = sec
-      t = plan.anchor + ((sec - demo) * s.bpm) / 60
-    } else demo = null
+      const skip = s.dance === routineID && audition !== null ? Math.min(s.routine.length - 1, audition) * plan.per / plan.rate : 0
+      t = plan.anchor + skip + ((sec - demo) * s.bpm) / 60
+    } else { demo = null; audition = null }
     const pos = (lastCue = cue(t, plan))
     if (s.dance === routineID && !practice && !paused()) {
       const slot = Math.floor(pos.beat / plan.per)
@@ -554,10 +643,20 @@ export function danceStudio(s, drawer, heading, icon, notify, describe, now, pau
     } else if (s.dance !== routineID) lastSlot = null
     if (!live()) return t
     const playing = !paused()
-    const value = [playing, pos.k, pos.index, s.dance, s.counts].join('|')
+    const follow = nextCue(pos, plan, s.dance > 0 && s.dance !== routineID)
+    const value = [playing, pos.k, pos.index, s.dance, s.counts, follow.move].join('|')
     if (stamp !== value) {
       stamp = value
       $('playStep').textContent = steps[pos.k]
+      $('nextMove').textContent = steps[follow.move]
+      const fx = s.dance === routineID ? effects[follow.index] : 0
+      $('cueHint').textContent = (s.dance === routineID
+        ? (follow.index === 0 ? 'Loop to ' : '') + 'Cue ' + (follow.index + 1) + ' / ' + s.routine.length
+        : s.dance ? 'Repeat selected move' : 'Next phrase') + (fx ? ' · ' + fxOptions[fx] : '')
+      for (const btn of drawer.querySelectorAll('.cueJump')) {
+        btn.disabled = playing
+        btn.title = playing ? 'Pause to rehearse from this cue' : 'Rehearse from this cue'
+      }
       $('playKind').textContent =
         (practice ? 'Rehearsal' : 'Playing') +
         '  /  ' +
@@ -577,13 +676,15 @@ export function danceStudio(s, drawer, heading, icon, notify, describe, now, pau
     }
     if (lastTick !== Math.floor(pos.phase)) {
       lastTick = Math.floor(pos.phase)
+      $('cueBeats').textContent = follow.beats + (follow.beats === 1 ? ' beat' : ' beats')
       drawer.querySelectorAll('.beatRail i').forEach((el, i) => {
         el.className = i === lastTick ? 'lit' : i < lastTick ? 'past' : ''
       })
     }
     if (sec - last > 0.057) {
       last = sec
-      for (const el of drawer.querySelectorAll('canvas'))
+      figure($('cueSketch'), follow.move, pos.beat + plan.per - pos.phase + (pos.phase % 4))
+      for (const el of drawer.querySelectorAll('.tile canvas'))
         figure(el, +el.closest('.tile').dataset.step, pos.beat)
     }
     return t
@@ -601,7 +702,9 @@ export function danceStudio(s, drawer, heading, icon, notify, describe, now, pau
       edit = false
     },
     reset() {
-      lastSlot = null
+      lastSlot = audition = pendingFile = null
+      ++readToken
+      fileNotice = ''
       demo = null
       taps = []
       s.anchor = s.offset = 0

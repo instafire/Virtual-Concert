@@ -43,19 +43,31 @@ async function check() {
         Player: class {
           constructor(el, { events, playerVars }) {
             if (playerVars.origin !== location.origin) throw Error('Wrong origin')
+            el.replaceWith(document.createElement('iframe'))
+            window.testYt = this
             this.events = events
             setTimeout(() => events.onReady({ target: this }), 0)
           }
           playVideo() {
             this.events.onStateChange({ data: 3, target: this })
-            this.events.onError({ data: window.playerError })
+            if (window.playerError) this.events.onError({ data: window.playerError })
+            else this.events.onStateChange({ data: 1, target: this })
+          }
+          loadVideoById(options) {
+            window.retryRequests = [...(window.retryRequests || []), options]
+            window.songSeconds = 0
+            this.events.onStateChange({ data: 3, target: this })
+            setTimeout(() => {
+              window.songSeconds = options.startSeconds + 0.25
+              this.events.onStateChange({ data: 1, target: this })
+            }, 200)
           }
           setVolume() {}
           getCurrentTime() {
-            return 0
+            return window.songSeconds || 0
           }
           getDuration() {
-            return 0
+            return 180
           }
         },
       }
@@ -87,6 +99,8 @@ async function check() {
       assert.equal(await tab.locator('#camName').textContent(), camera)
     }
     await click('youtube')
+    await attempt(5)
+    assert.equal(await tab.evaluate(() => (window.retryRequests || []).length), 0)
     await attempt(101)
     assert.equal(await tab.locator('#track').textContent(), track)
     assert.equal(await player.evaluate((p) => p.paused), true)
@@ -107,6 +121,86 @@ async function check() {
     }, before[1])
     assert.equal(await player.evaluate((p) => p.src), before[0])
     assert.equal(await tab.locator('#track').textContent(), 'song1')
+    await click('close')
+    await click('camera')
+    await tab.click('[data-id=angle][data-number="11"]')
+    await tab.evaluate(() => {
+      window.playerError = 0
+    })
+    await click('youtube')
+    await input.fill('M7lc1UVf-VE')
+    await tab.click('#ytForm .primary')
+    await tab.waitForSelector('#ytSurface iframe')
+    await tab.waitForSelector('[data-id=play][aria-label^=Pause]')
+    const sample = async (bars) =>
+      tab.evaluate(async (bars) => {
+        const surface = document.getElementById('ytSurface')
+        const frame = surface.querySelector('iframe')
+        const transforms = new Set()
+        const tick = () => new Promise(requestAnimationFrame)
+        for (const bar of bars) {
+          window.songSeconds = ((bar * 4 + 2) * 60) / 96
+          await tick()
+          await tick()
+          const rect = surface.getBoundingClientRect()
+          if (
+            surface.dataset.position !== 'wall' ||
+            surface.hidden ||
+            frame !== surface.querySelector('iframe') ||
+            rect.x < 0 ||
+            rect.right > innerWidth ||
+            rect.top < 0 ||
+            rect.bottom > innerHeight ||
+            rect.width < Math.min(innerWidth * 0.91, innerHeight * 0.56)
+          )
+            throw Error('Video left the full wall during bar ' + bar)
+          transforms.add(surface.style.transform)
+        }
+        return transforms.size
+      }, bars)
+    // Six different soloists, both wings of the crew, crane shots and the loop boundary.
+    assert.ok((await sample(Array.from({ length: 25 }, (_, i) => i))) > 8)
+    assert.equal(await tab.locator('#camName').textContent(), 'Crew director')
+    await click('studio')
+    await sample([1, 2, 3])
+    const wall = tab.locator('#ytSurface')
+    const rect = await wall.boundingBox()
+    assert.ok(rect.x + rect.width <= (await tab.locator('#drawer').boundingBox()).x)
+    await click('close')
+    await tab.setViewportSize({ width: 390, height: 844 })
+    await click('camera')
+    await sample([4, 5, 6])
+    const portrait = await wall.boundingBox()
+    assert.ok(portrait.y + portrait.height <= (await tab.locator('#popup').boundingBox()).y)
+    await tab.setViewportSize({ width: 1366, height: 640 })
+    await tab.click('[data-id=angle][data-number="5"]')
+    await sample([0, 2, 4, 8, 10])
+    await click('camera')
+    await tab.click('[data-id=angle][data-number="12"]')
+    await sample([0, 2, 4, 6])
+    console.log('Full YouTube wall held through all crew bars, Director, One take and panel changes.')
+    await tab.evaluate(() => {
+      window.songSeconds = 43.75
+    })
+    await tab.waitForFunction(() => document.querySelector('#now').textContent === '0:43')
+    const currentFrame = await tab.locator('#ytSurface iframe').elementHandle()
+    await tab.evaluate(() => window.testYt.events.onError({ data: 5, target: window.testYt }))
+    await tab.waitForFunction(() => document.querySelector('#now').textContent === '0:44')
+    assert.deepEqual(await tab.evaluate(() => window.retryRequests), [
+      { videoId: 'M7lc1UVf-VE', startSeconds: 43.75 },
+    ])
+    assert.equal(
+      await currentFrame.evaluate((frame) => frame === document.querySelector('#ytSurface iframe')),
+      true,
+    )
+    assert.equal(await wall.getAttribute('data-position'), 'wall')
+    await tab.evaluate(() => window.testYt.events.onError({ data: 5, target: window.testYt }))
+    await tab.waitForSelector('#ytOptions:visible')
+    assert.match(await tab.locator('#ytError').textContent(), /(5)/)
+    assert.equal(await tab.evaluate(() => window.retryRequests.length), 1)
+    console.log(
+      'Mid-song error 5 resumed in the same player; startup and persistent errors did not loop.',
+    )
     assert.equal((await heartbeat).status(), 204)
     assert.deepEqual(errors, [])
     console.log(

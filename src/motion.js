@@ -1,3 +1,5 @@
+import { mcStep, frontMark, backMark } from './host-step.js'
+import { presence, cardRead } from './presence.js'
 import { delivery, articulate, followThrough } from './performance.js'
 import { positions } from './director.js'
 import { sampleDancer } from './score.js'
@@ -5,6 +7,7 @@ export { dances, formations } from './steps.js'
 import * as T from 'three'
 import { V, PI, TAU, cos, sin, abs, min, max, sat, smooth, group } from './parts.js'
 import { person, roster, trophy } from './cast.js'
+import { placeMic,settleMic } from './prop-grip.js'
 const up = V(0, -1, 0)
 function aim(o, a, b, len) {
   const v = b.clone().sub(a),
@@ -58,6 +61,7 @@ function pose(o, t, plan, vocal, preview, energy, form, dt, view = {}) {
     view.bout?.status === 'done' &&
     view.bout.artist === i &&
     view.bout.scores[0] !== view.bout.scores[1]
+  root.userData.holdCup=!!(won && view.bout?.stage==='Final')
   const side = lead ? view.side || 0 : 0
   const singing = !side || (view.bout.artist === i && !preview)
   const live = singing ? 1 : 0
@@ -165,6 +169,13 @@ function pose(o, t, plan, vocal, preview, energy, form, dt, view = {}) {
       ground: 0,
     })
   }
+  const listen=side && !won ? 1-o.mic : 0
+  const acting=presence(o.acting || (o.acting={}),view.clock ?? t,i,listen,+!!won,+!!still,lead && singing && !preview ? vocal : 0)
+  // Shift before IK: feet stay planted, wrists and microphones keep the previous sockets.
+  const grounded=1-sat(Math.max(P.ground,P.jump*5))
+  P.lean+=acting.lean*grounded
+  P.tilt+=acting.tilt*grounded
+  P.bend-=acting.breath*grounded
   const ankles = limbs.map(({ s }, idx) => {
     const move = poses[idx]
     const ankle = V(0.282 * s, 0.106 + 0.038 * max(0, s * amp), -0.132 * s + 0.045 * r)
@@ -271,6 +282,8 @@ function pose(o, t, plan, vocal, preview, energy, form, dt, view = {}) {
       e.rotation.z = still ? 0 : 0.17 * sin(beat * PI - 0.82)
     }
   }
+  neck.rotation.x += acting.nod - acting.lean*.44
+  neck.rotation.z -= acting.tilt*.32
   if (lead && response) {
     neck.rotation.y += phrase.look * response
     neck.rotation.z += 0.065 * response * phrase.cue * sin(t * PI)
@@ -282,7 +295,7 @@ function pose(o, t, plan, vocal, preview, energy, form, dt, view = {}) {
     still || !singing ? 0 : lead ? vocal : 0.08 + 0.08 * sin(beat * TAU),
     view.clock ?? t,
     lead && !still ? (singing ? view.speech : [0, 0, 0]) : null,
-    -side * (won ? 0 : 0.14) + (lead ? phrase.look * response * 0.39 : 0),
+    -side * (won ? 0 : 0.14) + (lead ? phrase.look * response * 0.39 : 0), acting,
   )
   for (let L of limbs) {
     const { s, thigh, shin, foot, upper, lower, palm } = L
@@ -315,7 +328,7 @@ function pose(o, t, plan, vocal, preview, energy, form, dt, view = {}) {
       const z = V(0, 1, 0).cross(dir).normalize()
       const y = dir.clone().cross(z).normalize().negate()
       palm.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(dir, y, z))
-      goal = point.addScaledVector(dir, -0.163).add(V(0, 0.02, -0.044).applyQuaternion(palm.quaternion))
+      goal = placeMic(point,palm)
       if (response && phrase.offer) {
         const give = phrase.offer * response
         const crowd = new T.Quaternion().setFromEuler(new T.Euler(-0.1, -1.21, 0.16))
@@ -323,7 +336,7 @@ function pose(o, t, plan, vocal, preview, energy, form, dt, view = {}) {
         goal.lerp(V(-0.29, 1.48, 0.62), give)
       }
       if (side) {
-        const idle = new T.Quaternion().setFromEuler(new T.Euler(0.08, -0.42, -0.85))
+        const idle = new T.Quaternion().setFromEuler(new T.Euler(-.055,-.76,.21))
         palm.quaternion.slerp(idle, 1 - o.mic)
         goal.lerp(V(-0.328, 0.964 + 0.063 * r + 0.071 * clap, 0.282 + 0.051 * amp), 1 - o.mic)
       }
@@ -378,16 +391,11 @@ function pose(o, t, plan, vocal, preview, energy, form, dt, view = {}) {
         )
     }
     palm.position.copy(goal)
+    if(root.userData.holdCup && s>0)palm.rotation.set(0,.19*sin(t*1.2),0)
     const elbow = lead && s < 0 ? 0 : match * step.elbow
-    ik(
-      upper,
-      lower,
-      shoulder,
-      goal,
-      V((0.68 + 0.63 * elbow) * s, -1 + 1.45 * elbow, -0.5 + 0.27 * elbow),
-      0.318,
-      0.306,
-    )
+    const solve=()=>ik(upper,lower,shoulder,palm.position,V((.68+.63*elbow)*s,-1+1.45*elbow,-.5+.27*elbow),.318,.306)
+    solve()
+    if(lead && s<0) settleMic(upper,lower,palm,shoulder,solve)
   }
 }
 // A separate performance rig keeps the announcer independent of the crew's choreography.
@@ -400,18 +408,19 @@ function emcee(o, b, dt, clock) {
   o.focus = (o.focus || 0) + (toward - (o.focus || 0)) * rate
   const faceTo = o.focus
   const speaking = b.hostMouth?.[0] || 0
-  const goalZ = floor ? 2.93 : 1.015
+  const goalZ = floor ? frontMark : backMark
   const startZ = root.position.z
-  if (!root.visible) root.position.z = goalZ
-  else root.position.z += Math.sign(goalZ - startZ) * min(abs(goalZ - startZ), dt * 1.89)
-  const walking = min(1, abs(goalZ - startZ) * 6)
+  if (!root.visible || dt < 0) root.position.z = goalZ
+  else root.position.z += Math.sign(goalZ - startZ) * min(abs(goalZ - startZ), Math.max(0, dt) * 1.89)
+  const leftStep = mcStep(o.leftStep ??= {}, root.position.z, -1)
+  const rightStep = mcStep(o.rightStep ??= {}, root.position.z, 1)
+  const walking = leftStep.weight + rightStep.weight
   root.visible = true
-  const stride = sin(root.position.z * 7.2)
   root.rotation.y = faceTo * 0.44
   const raised = floor && ['intro', 'break', 'decision'].includes(b.status)
   o.lift = (o.lift ?? 0.16) + ((raised ? 1 : 0.06) - (o.lift ?? 0.16)) * rate
   const bounce = 0.5 + 0.5 * cos(t * TAU * 1.6)
-  torso.position.set(0.039 * sin(t * 2.3), 0.917 - 0.034 * bounce - 0.036 * walking, 0)
+  torso.position.set(0.039 * sin(t * 2.3) + .034 * (leftStep.weight - rightStep.weight), 0.917 - 0.034 * bounce + 0.015 * walking, 0)
   torso.rotation.set(
     0.028 + 0.053 * speaking + 0.024 * bounce,
     0.123 * faceTo + 0.09 * sin(t * 2),
@@ -423,15 +432,22 @@ function emcee(o, b, dt, clock) {
     0.33 * faceTo - 0.072 * sin(t * 2),
     -0.059 * cos(t * 1.91),
   )
-  face.userData.animate(t * 1.6, speaking, t, b.hostMouth || [0, 0, 0], faceTo * 0.08)
+  const read=cardRead(t,faceTo,speaking,raised)
+  const acting=presence(o.acting || (o.acting={}),t,o.i,0,0,0,speaking,read)
+  neck.rotation.x+=acting.nod
+  neck.rotation.y+=read*.15
+  torso.rotation.x+=acting.lean*.5
+  face.userData.animate(t * 1.6, speaking, t, b.hostMouth || [0, 0, 0], faceTo * 0.08, acting)
   for (const { s, thigh, shin, foot, upper, lower, palm } of limbs) {
-    const footstep = V(
-      s * 0.211,
-      0.106 + 0.121 * walking * max(0, s * stride),
-      s * 0.089 + s * walking * 0.149 * cos(root.position.z * 7.2),
-    )
+    const step = s < 0 ? leftStep : rightStep
+    // Invert the root's turn/scale so a pointing gesture cannot drag
+    // a supporting shoe across the floor. Curves are reversible on retreat.
+    const footstep = V(s * .211 * root.scale.x, 0, step.z - root.position.z + s * .089 * root.scale.z)
+      .applyQuaternion(root.quaternion.clone().invert()).divide(root.scale)
+    const contact = .106 * cos(step.pitch) + (step.pitch > 0 ? .185 : -.067) * sin(step.pitch)
+    footstep.y = Math.max(.106, contact) + step.lift
     foot.position.copy(footstep)
-    foot.rotation.set(0, s * 0.172, 0)
+    foot.rotation.set(step.pitch, s * .172 - root.rotation.y, 0, 'YXZ')
     ik(thigh, shin, local(torso, s * 0.101, 0, 0), footstep, V(s * 0.35, 0, 1), 0.456, 0.417)
     const shoulder = local(torso, s * 0.207, 0.402, 0)
     let goal
@@ -441,23 +457,25 @@ function emcee(o, b, dt, clock) {
       const z = V(0, 1, 0).cross(dir).normalize(),
         y = dir.clone().cross(z).normalize().negate()
       palm.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(dir, y, z))
-      goal = point.addScaledVector(dir, -0.163).add(V(0, 0.02, -0.044).applyQuaternion(palm.quaternion))
-      palm.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(0.1, -0.51, -0.84)), 1 - o.lift)
+      goal = placeMic(point,palm)
+      palm.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(-.065,-.80,.245)), 1 - o.lift)
       goal.lerp(V(-0.312, 0.941 + 0.06 * bounce, 0.314), 1 - o.lift)
     } else {
       const reach = abs(faceTo)
       goal = V(
         0.306 + 0.111 * faceTo,
-        1.012 + 0.041 * bounce + 0.069 * reach + 0.059 * speaking,
+        1.085 + 0.041 * bounce + 0.069 * reach + 0.059 * speaking,
         0.374 + 0.05 * reach,
       )
       if (!floor) goal.y -= 0.17
-      palm.rotation.set(-0.13, -0.18 + 0.22 * faceTo, -0.15 + 0.124 * sin(t * 4))
+      palm.rotation.set(.22+.035*bounce, -.15+.18*faceTo, -.13+.086*sin(t*4))
     }
     const delta = goal.clone().sub(shoulder)
     if (delta.length() > 0.611) goal.copy(shoulder).add(delta.setLength(0.611))
     palm.position.copy(goal)
-    ik(upper, lower, shoulder, goal, V(s * 0.75, -1, -0.39), 0.318, 0.306)
+    const solve=()=>ik(upper,lower,shoulder,palm.position,V(s*.75,-1,-.39),.318,.306)
+    solve()
+    if(s<0)settleMic(upper,lower,palm,shoulder,solve)
   }
   root.userData.updateRig(0)
 }
@@ -515,14 +533,10 @@ export function cast(scene) {
       view.bout?.status === 'done' &&
       view.bout.scores[0] !== view.bout.scores[1]
     if (prize.visible) {
-      const actor = leads[artist]
-      prize.position
-        .copy(actor.limbs[1].palm.position)
-        .multiply(actor.root.scale)
-        .applyQuaternion(actor.root.quaternion)
-        .add(actor.root.position)
-      prize.position.y += 0.032
-      prize.rotation.y = 0.22 * sin(view.clock * 2)
+      const hand=leads[artist].limbs[1].palm
+      if(prize.parent!==hand)hand.add(prize)
+      prize.position.copy(hand.userData.cupSocket)
+      prize.rotation.set(0,0,0)
     }
     if (view.bout) {
       emcee(mc, view.bout, dt, view.clock)
