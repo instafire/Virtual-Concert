@@ -157,7 +157,7 @@ export function hostCamera(cam, canvas, scene) {
   )
   canvas.ondblclick = (e) => aim(e.clientX, e.clientY)
   function frame(dt, [x, y, z, tx, ty, tz, f], cut = false) {
-    const a = ready && !cut ? 1 - exp(-dt * 6.3) : 1
+    const a = ready && !cut ? 1 - exp(-dt * 3.15) : 1
     if (!own) {
       pivot.lerp(V(tx, ty, tz), a)
       cam.position.lerp(V(x, y, z), a)
